@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Award, Lock } from "lucide-react";
 import UserRankCard from "../components/dashboard/UserRankCard";
 import { useUserProgress } from "../utils/userProgressSync";
+import GlobalLoader from "../components/GlobalLoader";
 
 import WelcomeBanner from "../components/dashboard/WelcomeBanner";
 import StatCards from "../components/dashboard/StatCards";
@@ -20,7 +21,7 @@ export default function Dashboard() {
   const queryClient = useQueryClient();
 
   // Primary source of truth: Authoritative user progress from PostgreSQL database (cached)
-  const { data: dbProgress } = useUserProgress(user?.email);
+  const { data: dbProgress, isLoading: isProgressLoading } = useUserProgress(user?.email);
   
   // DSA stats backed by database data
   const { data: dsaStats = { total: 0 } } = useQuery({
@@ -413,6 +414,10 @@ export default function Dashboard() {
     },
     enabled: !!user?.email
   });
+
+  if (isProgressLoading) {
+    return <GlobalLoader />;
+  }
 
   return (
     <div className="space-y-6 pb-12 w-full max-w-7xl mx-auto">

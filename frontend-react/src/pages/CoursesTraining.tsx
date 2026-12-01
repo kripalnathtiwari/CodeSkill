@@ -15,19 +15,14 @@ export default function CoursesTraining() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const isDashboard = location.pathname.startsWith('/dashboard');
-  const [activeCategory, setActiveCategory] = useState(searchParams.get("category") || "all");
-  const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
+  const activeCategory = searchParams.get("category") || "all";
+  const urlSearch = searchParams.get("search") || "";
+  const [searchQuery, setSearchQuery] = useState(urlSearch);
   const [courses, setCourses] = useState<any[]>(getAllCourses());
 
   useEffect(() => {
-    const cat = searchParams.get("category");
-    if (cat) setActiveCategory(cat);
-    else setActiveCategory("all");
-
-    const search = searchParams.get("search");
-    if (search) setSearchQuery(search);
-    else setSearchQuery("");
-  }, [searchParams]);
+    setSearchQuery(urlSearch);
+  }, [urlSearch]);
 
   useEffect(() => {
     setCourses(getAllCourses());
@@ -79,8 +74,9 @@ export default function CoursesTraining() {
               <button
                 key={cat.id}
                 onClick={() => {
-                  setActiveCategory(cat.id);
-                  setSearchParams({ category: cat.id });
+                  const nextParams = new URLSearchParams(searchParams);
+                  nextParams.set("category", cat.id);
+                  setSearchParams(nextParams, { replace: true });
                 }}
                 className={`px-4 py-2 rounded-full font-semibold transition-all text-xs sm:text-sm ${
                   activeCategory === cat.id 

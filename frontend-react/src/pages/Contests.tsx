@@ -8,7 +8,7 @@ import axios from "axios";
 import { getApiUrl } from "../utils/apiConfig";
 import TestCalendarFilter, { formatDateKey, formatDisplayDate } from "../components/contests/TestCalendarFilter";
 
-function SearchableDropdown({ options, value, onChange, placeholder, disabled }: any) {
+function SearchableDropdown({ options, value, onChange, placeholder, allLabel, disabled }: any) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -29,10 +29,13 @@ function SearchableDropdown({ options, value, onChange, placeholder, disabled }:
     return fuse.search(search).map(res => res.item);
   }, [options, search]);
   const selectedLabel = options.find((o: any) => o.value === value)?.label || placeholder;
+  const targetLabel = placeholder.replace("Select ", "");
+  const resolvedAllLabel = allLabel || (targetLabel.endsWith("y") ? `All ${targetLabel.slice(0, -1)}ies` : `All ${targetLabel}s`);
 
   return (
-    <div className="relative w-full md:w-64 flex-shrink-0 z-20" ref={dropdownRef}>
+    <div className={`relative w-full md:w-64 flex-shrink-0 ${isOpen ? 'z-50' : 'z-20'}`} ref={dropdownRef}>
       <button
+        type="button"
         disabled={disabled}
         onClick={() => setIsOpen(!isOpen)}
         className={`w-full bg-surface dark:bg-background border border-border dark:border-border rounded-xl px-4 py-3 text-left flex justify-between items-center text-text-primary dark:text-text-primary ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -42,7 +45,7 @@ function SearchableDropdown({ options, value, onChange, placeholder, disabled }:
       </button>
 
       {isOpen && !disabled && (
-        <div className="absolute top-full left-0 w-full mt-2 bg-surface dark:bg-slate-800 border border-border dark:border-border rounded-xl shadow-xl overflow-hidden">
+        <div className="absolute top-full left-0 w-full mt-2 z-50 bg-surface dark:bg-slate-800 border border-border dark:border-border rounded-xl shadow-xl overflow-hidden">
           <div className="p-2 border-b border-border dark:border-border">
             <input
               autoFocus
@@ -55,10 +58,11 @@ function SearchableDropdown({ options, value, onChange, placeholder, disabled }:
           </div>
           <div className="max-h-60 overflow-y-auto custom-scrollbar">
             <button
+              type="button"
               onClick={() => { onChange("all"); setIsOpen(false); setSearch(""); }}
               className="w-full text-left px-4 py-2.5 text-sm font-bold text-text-primary dark:text-text-primary hover:bg-background dark:hover:bg-slate-700 transition-colors"
             >
-              All {placeholder.replace("Select ", "")}s
+              {resolvedAllLabel}
             </button>
             {filtered.length === 0 ? (
               <div className="px-4 py-3 text-sm text-text-muted text-center">No results found</div>
@@ -411,7 +415,7 @@ export default function Contests() {
         </div>
 
         {/* Institution Filters */}
-        <div className="bg-surface dark:bg-[#111827] border border-border dark:border-border p-4 rounded-2xl shadow-sm flex flex-col md:flex-row gap-4 items-center z-20 relative">
+        <div className="bg-surface dark:bg-[#111827] border border-border dark:border-border p-4 rounded-2xl shadow-sm flex flex-col md:flex-row gap-4 items-center z-30 relative">
           <div className="flex items-center text-text-muted dark:text-text-muted mr-2 whitespace-nowrap">
             <Building2 className="w-5 h-5 mr-2 text-primary" />
             <span className="font-bold text-sm">Find your College:</span>

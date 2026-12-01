@@ -170,7 +170,7 @@ export default function TestCalendarFilter({
   };
 
   return (
-    <div className="relative inline-block z-30" ref={containerRef}>
+    <div className={`relative inline-block ${isOpen ? 'z-50' : 'z-10'}`} ref={containerRef}>
       {/* Trigger Button */}
       <div className="flex items-center">
         <button

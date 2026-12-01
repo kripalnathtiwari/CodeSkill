@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
-import { Play, TrendingUp, BarChart, Clock, Users, ChevronRight, Award, FileText, Settings, Database, Brain, Rocket, Shield, Sparkles, Star, Briefcase, CheckCircle2, UserCheck } from "lucide-react";
+import { useParams, Link, useLocation } from "react-router-dom";
+import { TrendingUp, BarChart, Clock, Users, Award, FileText, Settings, Database, Brain, Rocket, Shield, Sparkles, Star, Briefcase, CheckCircle2, ArrowLeft } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getCourseById } from "../data/coursesData";
 import RatingModal from "../components/RatingModal";
@@ -8,7 +8,6 @@ import { useAuth } from "../context/AuthContext";
 
 export default function CourseDetails() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const location = useLocation();
   const isDashboard = location.pathname.startsWith('/dashboard');
   const [showStickyBar, setShowStickyBar] = useState(false);
@@ -120,7 +119,7 @@ export default function CourseDetails() {
     subtitle: course.description,
     type: course.category === "summer" ? "Summer Bootcamp" : "Self-Paced",
     rating: course.rating ? `${course.rating}/5 ratings` : "4.8/5 ratings",
-    interested: course.students ? `${course.students} interested Geeks` : "1.5k+ interested Geeks",
+    interested: course.students ? `${course.students} interested learners` : "1.5k+ interested learners",
     level: course.level || "Beginner to Advanced",
     duration: course.duration || "Self-Paced",
     seats: course.seats || "Open Enrollment",
@@ -179,109 +178,143 @@ export default function CourseDetails() {
   };
 
   return (
-    <div className="flex-1 bg-background text-text-secondary w-full min-h-screen pb-20 relative">
+    <div className={isDashboard ? "w-full max-w-6xl mx-auto space-y-8 pb-12 text-text-secondary relative" : "flex-1 bg-background text-text-secondary max-w-6xl mx-auto px-4 sm:px-6 py-6 w-full min-h-screen space-y-8 pb-16 relative"}>
       
-      {/* Sticky Top Bar (appears on scroll) */}
+      {/* Sticky Top Bar (appears on scroll for public page) */}
       <AnimatePresence>
-        {showStickyBar && (
+        {!isDashboard && showStickyBar && (
           <motion.div 
             initial={{ y: -100, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: -100, opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="fixed top-16 left-0 right-0 z-40 bg-surface border-b border-border shadow-xl py-3 px-6"
+            transition={{ duration: 0.25 }}
+            className="fixed top-16 left-0 right-0 z-40 bg-surface/95 backdrop-blur border-b border-border shadow-md py-3 px-6"
           >
-            <div className="w-full flex items-center justify-between">
-              <h2 className="text-text-primary font-bold text-xl md:text-2xl truncate mr-4">
+            <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
+              <h2 className="text-text-primary font-bold text-base sm:text-lg truncate">
                 {courseData.title}
               </h2>
-              {renderActionButton("whitespace-nowrap px-6 py-2.5 bg-primary hover:bg-primary text-text-inverse font-bold rounded-lg transition-colors shadow-lg")}
+              {renderActionButton("whitespace-nowrap px-5 py-2 bg-primary hover:brightness-110 text-text-inverse text-sm font-bold rounded-lg transition-all shadow-sm")}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Breadcrumbs */}
-      <div className="w-full px-6 pt-6 text-sm text-text-muted font-medium">
-        <Link to={isDashboard ? "/dashboard/courses" : "/courses-training"} className="hover:text-text-primary transition-colors">All Courses</Link>
-        <span className="mx-2">&gt;</span>
-        <span className="text-text-primary">Live</span>
-      </div>
+      {/* Breadcrumbs & Compact Page Header */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2 text-xs sm:text-sm text-text-muted font-medium">
+          <Link to={isDashboard ? "/dashboard/courses" : "/courses-training"} className="inline-flex items-center gap-1.5 hover:text-primary transition-colors">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>All Courses</span>
+          </Link>
+          <span>/</span>
+          <span className="text-text-primary truncate">{courseData.title}</span>
+        </div>
 
-      {/* Header Info */}
-      <div className="w-full px-6 py-4 flex flex-col md:flex-row md:justify-between md:items-end gap-4">
-        <div>
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-text-primary mb-4">{courseData.title}</h1>
-          <div className="flex items-center space-x-4 text-base font-medium">
-            <span className="bg-slate-200 dark:bg-slate-800 text-text-primary px-2 py-1 rounded">{courseData.type}</span>
-            <span className="text-yellow-400 flex items-center tracking-widest text-lg">★★★★<span className="text-yellow-400/50">★</span></span>
-            <span 
-              onClick={() => setShowRatingModal(true)}
-              className="text-blue-300 underline underline-offset-2 decoration-blue-300/50 hover:decoration-blue-300 cursor-pointer transition-colors"
-            >
-              {courseData.rating}
-            </span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1.5 min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary">
+              {courseData.title}
+            </h1>
+            <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-medium">
+              <span className="bg-primary/10 text-primary border border-primary/20 px-2.5 py-0.5 rounded-full font-semibold">
+                {courseData.type}
+              </span>
+              <span className="text-amber-400 flex items-center tracking-wider">
+                ★★★★<span className="text-amber-400/40">★</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowRatingModal(true)}
+                className="text-primary hover:underline underline-offset-2 font-semibold cursor-pointer"
+              >
+                {courseData.rating}
+              </button>
+              <span className="hidden sm:inline text-border">•</span>
+              <span className="inline-flex items-center gap-1.5 text-primary font-semibold">
+                <TrendingUp className="w-3.5 h-3.5" />
+                {courseData.interested}
+              </span>
+            </div>
           </div>
         </div>
-        <div className="text-left md:text-right bg-primary/10 border border-primary/20 px-6 py-3 rounded-2xl inline-block">
-          <div className="text-sm text-primary font-bold tracking-wider uppercase mb-1">Course Price</div>
-          <div className="text-3xl font-extrabold text-text-primary">{courseData.price}</div>
-        </div>
       </div>
 
-      {/* Hero Box Layout */}
-      <div className="w-full px-6 mt-4 mb-16">
-        <div className="flex flex-col lg:flex-row bg-surface rounded-3xl overflow-hidden border border-border shadow-2xl">
-          
-          {/* Left: Image Thumbnail */}
-          <div className="w-full lg:w-[45%] relative min-h-[300px] lg:min-h-full bg-slate-100 dark:bg-black group">
+      {/* Main 2-Column Hero Layout (prevents thumbnail vertical zoom & text bloat) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        {/* Left: Uncropped 16:9 Thumbnail + Overview Description */}
+        <div className="lg:col-span-7 space-y-6">
+          <div className="w-full aspect-[16/9] rounded-2xl overflow-hidden border border-border bg-surface-secondary dark:bg-slate-900 shadow-md group">
             <img 
               src={courseData.image} 
-              alt="Course Thumbnail" 
+              alt={courseData.title} 
               loading="lazy"
-              className="absolute inset-0 w-full h-full object-cover opacity-90 group-hover:opacity-100 group-hover:scale-[1.02] transition-all duration-500"
+              className="w-full h-full object-cover object-center group-hover:scale-[1.02] transition-transform duration-500"
             />
           </div>
 
-          {/* Right: Details */}
-          <div className="w-full lg:w-[55%] p-8 md:p-10 flex flex-col justify-center">
-            
-            <div className="flex items-center text-primary text-sm font-semibold mb-6">
-              <TrendingUp className="w-4 h-4 mr-2" />
-              <span>{courseData.interested}</span>
-            </div>
-
-            <h2 className="text-2xl lg:text-3xl text-text-secondary font-medium mb-6 leading-snug">
+          {/* About This Course */}
+          <div className="bg-surface rounded-2xl border border-border p-5 sm:p-6 shadow-sm space-y-4">
+            <h2 className="text-base sm:text-lg font-bold text-text-primary">About This Course</h2>
+            <p className="text-sm sm:text-base text-text-secondary leading-relaxed">
               {courseData.subtitle}
-            </h2>
+            </p>
 
-            <ul className="space-y-4 mb-8">
-              {courseData.bullets.map((bullet: string, idx: number) => (
-                <li key={idx} className="flex items-start text-lg text-text-muted">
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 mt-2 mr-3 flex-shrink-0" />
-                  <span className="leading-relaxed">{bullet}</span>
-                </li>
-              ))}
-            </ul>
+            {courseData.bullets.length > 0 && (
+              <div className="pt-3 border-t border-border/60 space-y-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted">What You&apos;ll Gain</h3>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {courseData.bullets.map((bullet: string, idx: number) => (
+                    <li key={idx} className="flex items-start gap-2 text-xs sm:text-sm text-text-secondary">
+                      <CheckCircle2 className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                      <span className="leading-snug">{bullet}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
 
-            <div className="flex flex-wrap items-center gap-4 text-base text-text-secondary font-medium mb-8">
-              <div className="flex items-center bg-slate-100 dark:bg-slate-800/50 px-3 py-1.5 rounded-lg border border-border/50">
-                <BarChart className="w-4 h-4 mr-2 text-text-muted" />
-                <span>{courseData.level}</span>
+        {/* Right: Sticky Enrollment & Key Info Card */}
+        <div className="lg:col-span-5 lg:sticky lg:top-6">
+          <div className="bg-surface rounded-2xl border border-border p-5 sm:p-6 shadow-lg space-y-5">
+            
+            {/* Price Row */}
+            <div className="flex items-center justify-between gap-3 pb-4 border-b border-border/60">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-text-muted">Course Price</div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-text-primary mt-0.5">{courseData.price}</div>
               </div>
-              <div className="flex items-center bg-slate-100 dark:bg-slate-800/50 px-3 py-1.5 rounded-lg border border-border/50">
-                <Clock className="w-4 h-4 mr-2 text-text-muted" />
-                <span>{courseData.duration}</span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-bold">
+                <Users className="w-3.5 h-3.5" />
+                {courseData.seats}
+              </span>
+            </div>
+
+            {/* Metadata Grid */}
+            <div className="grid grid-cols-2 gap-3 text-xs sm:text-sm">
+              <div className="bg-surface-secondary dark:bg-slate-800/60 p-3 rounded-xl border border-border/50">
+                <div className="text-[11px] uppercase tracking-wider text-text-muted font-semibold mb-1">Level</div>
+                <div className="flex items-center gap-1.5 font-semibold text-text-primary">
+                  <BarChart className="w-4 h-4 text-primary shrink-0" />
+                  <span className="truncate">{courseData.level}</span>
+                </div>
               </div>
-              <div className="flex items-center bg-orange-500/10 text-orange-400 px-3 py-1.5 rounded-lg border border-orange-500/20">
-                <Users className="w-4 h-4 mr-2" />
-                <span>{courseData.seats}</span>
+              <div className="bg-surface-secondary dark:bg-slate-800/60 p-3 rounded-xl border border-border/50">
+                <div className="text-[11px] uppercase tracking-wider text-text-muted font-semibold mb-1">Duration</div>
+                <div className="flex items-center gap-1.5 font-semibold text-text-primary">
+                  <Clock className="w-4 h-4 text-primary shrink-0" />
+                  <span className="truncate">{courseData.duration}</span>
+                </div>
               </div>
             </div>
 
+            {/* Trainer Summary */}
             {courseData.trainer && (
-              <div className="flex items-center space-x-3.5 mb-6 p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800/60 border border-border/60">
-                <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-primary/40 shrink-0 bg-primary/10">
+              <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-secondary dark:bg-slate-800/60 border border-border/60">
+                <div className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-primary/30 shrink-0 bg-primary/10">
                   <img
                     src={courseData.trainer.image}
                     alt={courseData.trainer.name}
@@ -289,139 +322,161 @@ export default function CourseDetails() {
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center space-x-2">
-                    <p className="text-xs uppercase tracking-wider text-text-muted font-bold">Trainer</p>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-text-primary truncate">{courseData.trainer.name}</span>
                     {courseData.trainer.company && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 shrink-0">
                         {courseData.trainer.company}
                       </span>
                     )}
                   </div>
-                  <p className="text-base font-bold text-text-primary truncate">{courseData.trainer.name}</p>
-                  <p className="text-xs text-primary font-medium truncate">{courseData.trainer.role}</p>
+                  <p className="text-xs text-text-muted truncate">{courseData.trainer.role}</p>
                 </div>
               </div>
             )}
 
-            <div className="mb-8">
-              <p className="text-xs text-text-muted font-bold uppercase tracking-wider mb-2">Certification Exam by:</p>
-              <h3 className="text-3xl font-extrabold text-text-primary tracking-tight">{courseData.partner}</h3>
+            {/* Certification Badge */}
+            <div className="flex items-center justify-between text-xs px-3 py-2.5 rounded-xl bg-primary/5 border border-primary/15">
+              <span className="text-text-muted font-semibold uppercase tracking-wider">Certification Exam</span>
+              <span className="font-extrabold text-text-primary">{courseData.partner}</span>
             </div>
 
-            {renderActionButton("w-full py-4 bg-primary text-text-inverse hover:brightness-110 font-bold rounded-xl transition-all hover:scale-[1.02] text-lg shadow-xl shadow-primary/20 ring-4 ring-primary/10")}
-
+            {renderActionButton("w-full py-3 bg-primary text-text-inverse hover:brightness-110 font-bold rounded-xl transition-all text-sm sm:text-base shadow-md shadow-primary/20 cursor-pointer")}
           </div>
         </div>
       </div>
 
-      {/* Course Overview Section */}
-      <div id="course-overview" className="max-w-5xl mx-auto px-6 mb-20">
-        <h2 className="text-4xl font-bold text-center text-text-primary mb-10">Course Overview</h2>
+      {/* Course Overview / Curriculum Section */}
+      <div id="course-overview" className="space-y-4 pt-2">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold text-text-primary">Course Overview</h2>
+            <p className="text-xs sm:text-sm text-text-muted mt-0.5">Structured modules designed to take you from fundamentals to mastery.</p>
+          </div>
+        </div>
         
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {courseData.overview.map((module: any, idx: number) => (
             <motion.div 
               key={idx}
               initial={{ opacity: 0, y: 10 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="bg-surface rounded-xl overflow-hidden flex items-stretch shadow-md hover:shadow-xl transition-shadow"
+              className="bg-surface rounded-xl border border-border p-4 sm:p-5 flex items-start gap-3.5 shadow-sm hover:border-primary/40 hover:shadow-md transition-all"
             >
-              {/* Green Icon Box */}
-              <div className="w-20 md:w-28 bg-blue-100/60 border-l-4 border-primary flex items-center justify-center flex-shrink-0">
-                <module.icon className="w-8 h-8 text-primary" strokeWidth={1.5} />
+              <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
+                <module.icon className="w-5 h-5 text-primary" strokeWidth={1.75} />
               </div>
-              {/* Text Content */}
-              <div className="p-5 md:p-6 flex-1">
-                <h3 className="text-2xl font-bold text-text-secondary mb-1">{module.title}</h3>
-                <p className="text-base md:text-lg text-text-muted font-medium leading-relaxed">{module.desc}</p>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-sm sm:text-base font-bold text-text-primary mb-1 leading-snug">{module.title}</h3>
+                <p className="text-xs sm:text-sm text-text-muted leading-relaxed line-clamp-3">{module.desc}</p>
               </div>
             </motion.div>
           ))}
         </div>
       </div>
 
+      {/* Skills & Tech Stack Section */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="bg-surface rounded-2xl p-5 sm:p-6 border border-border shadow-sm space-y-3">
+          <h2 className="text-base sm:text-lg font-bold text-text-primary">Skills You Will Learn</h2>
+          <div className="flex flex-wrap gap-2">
+            {courseData.skills.map((skill: string, idx: number) => (
+              <span key={idx} className="bg-primary/10 border border-primary/20 text-primary font-semibold px-3 py-1 rounded-full text-xs sm:text-sm">
+                {skill}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-surface rounded-2xl p-5 sm:p-6 border border-border shadow-sm space-y-3">
+          <h2 className="text-base sm:text-lg font-bold text-text-primary">Tech Stack Covered</h2>
+          <div className="flex flex-wrap gap-2">
+            {courseData.techStack.map((tech: string, idx: number) => (
+              <span key={idx} className="bg-primary/10 border border-primary/20 text-primary font-semibold px-3 py-1 rounded-lg text-xs sm:text-sm">
+                {tech}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Meet Your Trainer / Instructor Section */}
       {courseData.trainer && (
-        <div className="max-w-5xl mx-auto px-6 mb-20">
-          <div className="flex flex-col items-center mb-8 text-center">
-            <div className="inline-flex items-center space-x-2 bg-primary/10 border border-primary/20 px-3 py-1.5 rounded-full text-primary text-xs font-bold uppercase tracking-widest mb-3">
-              <Sparkles className="h-4 w-4" />
-              <span>Mentorship by Industry Leaders</span>
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-bold text-text-primary">Meet Your Trainer</h2>
+              <p className="text-xs sm:text-sm text-text-muted mt-0.5">Learn directly from seasoned practitioners with proven industry track records.</p>
             </div>
-            <h2 className="text-4xl font-bold text-text-primary">Meet Your Trainer</h2>
-            <p className="text-text-muted mt-2 max-w-xl text-base">Learn directly from seasoned practitioners with proven industry track records.</p>
+            <div className="inline-flex items-center space-x-1.5 bg-primary/10 border border-primary/20 px-3 py-1 rounded-full text-primary text-xs font-bold">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Verified Mentor</span>
+            </div>
           </div>
 
           <motion.div
-            initial={{ opacity: 0, y: 15 }}
+            initial={{ opacity: 0, y: 12 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="bg-surface rounded-3xl p-8 md:p-10 border border-border shadow-xl relative overflow-hidden"
+            className="bg-surface rounded-2xl p-5 sm:p-6 border border-border shadow-sm"
           >
-            <div className="flex flex-col md:flex-row items-center md:items-start gap-8">
-              {/* Trainer Photo & Badge */}
-              <div className="relative shrink-0 text-center md:text-left">
-                <div className="w-32 h-32 md:w-36 md:h-36 rounded-2xl overflow-hidden ring-4 ring-primary/20 shadow-2xl mx-auto bg-slate-100 dark:bg-slate-800">
+            <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
+              <div className="shrink-0">
+                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden ring-2 ring-primary/20 shadow-md bg-surface-secondary dark:bg-slate-800">
                   <img
                     src={courseData.trainer.image}
                     alt={courseData.trainer.name}
-                    className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                    className="w-full h-full object-cover"
                   />
-                </div>
-                <div className="mt-3 inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-bold">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Verified Trainer</span>
                 </div>
               </div>
 
-              {/* Trainer Details */}
-              <div className="flex-1 space-y-4 text-center md:text-left">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex-1 space-y-3 text-center md:text-left min-w-0">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-2xl md:text-3xl font-extrabold text-text-primary">
+                    <h3 className="text-lg sm:text-xl font-extrabold text-text-primary">
                       {courseData.trainer.name}
                     </h3>
-                    <p className="text-base md:text-lg text-primary font-semibold mt-0.5">
+                    <p className="text-xs sm:text-sm text-primary font-semibold">
                       {courseData.trainer.role}
                     </p>
                   </div>
 
                   {courseData.trainer.company && (
-                    <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-border text-sm font-bold text-text-primary self-center md:self-auto">
-                      <Briefcase className="w-4 h-4 text-primary" />
+                    <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-lg bg-surface-secondary dark:bg-slate-800 border border-border text-xs font-bold text-text-primary self-center md:self-auto">
+                      <Briefcase className="w-3.5 h-3.5 text-primary" />
                       <span>{courseData.trainer.company}</span>
                     </div>
                   )}
                 </div>
 
-                <p className="text-base md:text-lg text-text-secondary leading-relaxed">
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
                   {courseData.trainer.bio}
                 </p>
 
-                {/* Trainer Highlights */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-border/60">
-                  <div className="flex items-center space-x-3 bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-border/50">
-                    <Star className="w-5 h-5 text-amber-500 fill-amber-400 shrink-0" />
-                    <div>
-                      <div className="text-base font-bold text-text-primary">{courseData.trainer.rating || "4.9"} / 5.0</div>
-                      <div className="text-xs text-text-muted">Instructor Rating</div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                  <div className="flex items-center space-x-2.5 bg-surface-secondary dark:bg-slate-800/50 px-3 py-2.5 rounded-xl border border-border/50">
+                    <Star className="w-4 h-4 text-amber-500 fill-amber-400 shrink-0" />
+                    <div className="text-left">
+                      <div className="text-sm font-bold text-text-primary">{courseData.trainer.rating || "4.9"} / 5.0</div>
+                      <div className="text-[11px] text-text-muted">Instructor Rating</div>
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-3 bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-border/50">
-                    <Users className="w-5 h-5 text-primary shrink-0" />
-                    <div>
-                      <div className="text-base font-bold text-text-primary">{courseData.trainer.students || "10,000+"}</div>
-                      <div className="text-xs text-text-muted">Students Trained</div>
+                  <div className="flex items-center space-x-2.5 bg-surface-secondary dark:bg-slate-800/50 px-3 py-2.5 rounded-xl border border-border/50">
+                    <Users className="w-4 h-4 text-primary shrink-0" />
+                    <div className="text-left">
+                      <div className="text-sm font-bold text-text-primary">{courseData.trainer.students || "10,000+"}</div>
+                      <div className="text-[11px] text-text-muted">Students Trained</div>
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-3 bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-border/50">
-                    <Award className="w-5 h-5 text-primary shrink-0" />
-                    <div>
-                      <div className="text-base font-bold text-text-primary">{courseData.trainer.experience || "8+ Years"}</div>
-                      <div className="text-xs text-text-muted">Industry Experience</div>
+                  <div className="flex items-center space-x-2.5 bg-surface-secondary dark:bg-slate-800/50 px-3 py-2.5 rounded-xl border border-border/50">
+                    <Award className="w-4 h-4 text-primary shrink-0" />
+                    <div className="text-left">
+                      <div className="text-sm font-bold text-text-primary">{courseData.trainer.experience || "8+ Years"}</div>
+                      <div className="text-[11px] text-text-muted">Industry Experience</div>
                     </div>
                   </div>
                 </div>
@@ -431,73 +486,36 @@ export default function CourseDetails() {
         </div>
       )}
 
-      {/* Skills & Tech Stack Section */}
-      <div className="max-w-5xl mx-auto px-6 mb-20 space-y-12">
-        
-        {/* Skills */}
-        <div>
-          <h2 className="text-3xl font-bold text-text-secondary mb-6">Skills You Will Learn</h2>
-          <div className="bg-surface rounded-xl p-8 border-l-4 border-primary shadow-md">
-            <div className="flex flex-wrap gap-3">
-              {courseData.skills.map((skill: string, idx: number) => (
-                <span key={idx} className="bg-blue-50 border border-blue-100 text-primary font-semibold px-4 py-2 rounded-full text-sm">
-                  {skill}
-                </span>
-              ))}
+      {/* Certification Exams Section */}
+      <div className="bg-surface rounded-2xl overflow-hidden border border-border shadow-sm flex flex-col md:flex-row">
+        <div className="w-full md:w-3/5 p-6 sm:p-8 flex flex-col justify-center space-y-5">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold text-text-primary">{courseData.partner} Certification Exams</h2>
+            <p className="text-sm sm:text-base text-text-secondary font-medium mt-1">Add More Value To Your Course</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-border/60">
+            <div>
+              <h4 className="text-sm font-bold text-text-primary mb-1">{courseData.partner}-Certified Exams</h4>
+              <p className="text-xs text-text-muted leading-relaxed">Put your skills to the test with exclusive {courseData.partner} exams.</p>
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-text-primary mb-1">Global Recognition</h4>
+              <p className="text-xs text-text-muted leading-relaxed">Gain recognition from top employers worldwide.</p>
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-text-primary mb-1">Boost Your Career</h4>
+              <p className="text-xs text-text-muted leading-relaxed">Gain a certification that sets you apart from the competition.</p>
             </div>
           </div>
         </div>
 
-        {/* Tech Stack */}
-        <div>
-          <h2 className="text-3xl font-bold text-text-secondary mb-6">Tech Stack You Will Learn</h2>
-          <div className="bg-surface rounded-xl p-8 border-l-4 border-primary shadow-md">
-            <div className="flex flex-wrap gap-3">
-              {courseData.techStack.map((tech: string, idx: number) => (
-                <span key={idx} className="bg-blue-50 border border-blue-100 text-primary font-semibold px-4 py-2 rounded-lg text-sm">
-                  {tech}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      {/* IBM Certification Exams Section */}
-      <div className="max-w-5xl mx-auto px-6 mb-12">
-        <div className="bg-surface rounded-2xl overflow-hidden border border-border shadow-2xl flex flex-col md:flex-row">
-          
-          {/* Left Text */}
-          <div className="w-full md:w-1/2 p-10 flex flex-col justify-center">
-            <h2 className="text-3xl md:text-4xl font-bold text-text-primary mb-2">{courseData.partner} Certification Exams</h2>
-            <p className="text-xl md:text-2xl text-text-secondary font-medium mb-10">Add More Value To Your Course</p>
-
-            <div className="space-y-8">
-              <div>
-                <h4 className="text-xl font-bold text-text-primary mb-1">{courseData.partner}-Certified Exams</h4>
-                <p className="text-base md:text-lg text-text-muted">Put your skills to the test with exclusive {courseData.partner} exams.</p>
-              </div>
-              <div>
-                <h4 className="text-xl font-bold text-text-primary mb-1">Global Recognition</h4>
-                <p className="text-base md:text-lg text-text-muted">Gain recognition from top employers worldwide.</p>
-              </div>
-              <div>
-                <h4 className="text-xl font-bold text-text-primary mb-1">Boost Your Career</h4>
-                <p className="text-base md:text-lg text-text-muted">Gain a certification that sets you apart from the competition.</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Image */}
-          <div className="w-full md:w-1/2 bg-slate-50 dark:bg-background p-8 flex items-center justify-center border-l border-border/50">
-            <img 
-              src="/images/certificate.png" 
-              alt="IBM Certification" 
-              className="w-full h-auto object-contain rounded-sm shadow-2xl border border-white/10"
-            />
-          </div>
-
+        <div className="w-full md:w-2/5 bg-surface-secondary dark:bg-background p-6 flex items-center justify-center border-t md:border-t-0 md:border-l border-border/50">
+          <img 
+            src="/images/certificate.png" 
+            alt="Certification Sample" 
+            className="w-full max-w-xs h-auto object-contain rounded-lg shadow-md border border-border/50"
+          />
         </div>
       </div>
 

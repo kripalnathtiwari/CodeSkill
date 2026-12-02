@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import { getApiUrl } from "../../utils/apiConfig";
+import McqQuestionModal from "../../components/admin/McqQuestionModal";
+import type { McqDraft } from "../../utils/pdfQuestionParser";
 import {
   Plus, Edit, Trash2, Search, Code2, Loader2,
   X, Save, ArrowLeft, AlertTriangle, Building2,
@@ -489,18 +491,17 @@ export default function InterviewManagement() {
     }
   };
 
-  // Save MCQ Question
-  const handleSaveMCQ = async () => {
-    if (!selectedCompany) return;
-    if (!mcqTitle.trim() || !optionA.trim() || !optionB.trim()) {
-      alert("Please fill in Question title and at least Options A and B.");
-      return;
-    }
-    const questionObj = {
-      _id: editingProblem?._id || "custom-interview-mcq-" + Date.now() + Math.random().toString(36).substr(2, 4),
-      id: editingProblem?.id || "custom-interview-mcq-" + Date.now() + Math.random().toString(36).substr(2, 4),
-      title: mcqTitle.trim(),
-      statement: mcqTitle.trim(),
+  // Build MCQ question object for single or bulk save
+  const buildInterviewMcqObject = (
+    draft: { title: string; optionA: string; optionB: string; optionC: string; optionD: string; correctOption: "A" | "B" | "C" | "D"; explanation: string },
+    existingItem?: any
+  ) => {
+    const uid = "custom-interview-mcq-" + Date.now() + Math.random().toString(36).substr(2, 4);
+    return {
+      _id: existingItem?._id || uid,
+      id: existingItem?.id || uid,
+      title: draft.title.trim(),
+      statement: draft.title.trim(),
       difficulty: mcqDifficulty,
       type: "INTERVIEW",
       questionType: "MCQ",
@@ -509,16 +510,37 @@ export default function InterviewManagement() {
       companies: [{ name: selectedCompany }],
       testSeriesTags: selectedTestSeries ? [{ name: selectedTestSeries }] : [],
       options: {
-        A: optionA.trim(),
-        B: optionB.trim(),
-        C: optionC.trim(),
-        D: optionD.trim()
+        A: draft.optionA.trim(),
+        B: draft.optionB.trim(),
+        C: draft.optionC.trim(),
+        D: draft.optionD.trim()
       },
-      correctOption: correctOption,
-      correctAnswer: correctOption,
-      explanation: mcqExplanation.trim(),
-      editorial: mcqExplanation.trim()
+      correctOption: draft.correctOption,
+      correctAnswer: draft.correctOption,
+      explanation: draft.explanation.trim(),
+      editorial: draft.explanation.trim()
     };
+  };
+
+  // Save MCQ Question
+  const handleSaveMCQ = async () => {
+    if (!selectedCompany) return;
+    if (!mcqTitle.trim() || !optionA.trim() || !optionB.trim()) {
+      alert("Please fill in Question title and at least Options A and B.");
+      return;
+    }
+    const questionObj = buildInterviewMcqObject(
+      {
+        title: mcqTitle,
+        optionA,
+        optionB,
+        optionC,
+        optionD,
+        correctOption,
+        explanation: mcqExplanation
+      },
+      editingProblem
+    );
 
     const savedRaw = localStorage.getItem("admin_custom_interview_problems");
     const existing: any[] = savedRaw ? JSON.parse(savedRaw) : [];
@@ -541,6 +563,18 @@ export default function InterviewManagement() {
       return [questionObj, ...prev];
     });
 
+    setShowAddMCQModal(false);
+    resetMCQForm();
+  };
+
+  // Save Multiple MCQ Questions imported from PDF
+  const handleSaveBulkMCQ = (drafts: McqDraft[]) => {
+    if (!selectedCompany || drafts.length === 0) return;
+    const newQuestions = drafts.map((draft) => buildInterviewMcqObject(draft));
+    const savedRaw = localStorage.getItem("admin_custom_interview_problems");
+    const existing: any[] = savedRaw ? JSON.parse(savedRaw) : [];
+    localStorage.setItem("admin_custom_interview_problems", JSON.stringify([...newQuestions, ...existing]));
+    setProblems(prev => [...newQuestions, ...prev]);
     setShowAddMCQModal(false);
     resetMCQForm();
   };
@@ -1078,127 +1112,32 @@ export default function InterviewManagement() {
       )}
 
       {/* MODAL: ADD / EDIT MCQ QUESTION */}
-      {showAddMCQModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-slate-50 dark:bg-slate-900 border border-border rounded-2xl max-w-2xl w-full p-6 space-y-6 shadow-2xl my-8">
-            <div className="flex items-center justify-between border-b border-border pb-4">
-              <h3 className="text-lg font-bold text-text-primary flex items-center">
-                <HelpCircle className="w-5 h-5 mr-2 text-purple-400" />
-                {editingProblem ? "Edit MCQ Question" : `Add MCQ Question to ${selectedCompany}`}
-              </h3>
-              <button onClick={() => { setShowAddMCQModal(false); resetMCQForm(); }} className="text-text-muted hover:text-text-primary">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
-              <div>
-                <label className="block text-xs font-semibold uppercase text-text-muted mb-1.5">
-                  Question Statement
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Enter the MCQ question statement..."
-                  value={mcqTitle}
-                  onChange={(e) => setMcqTitle(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-950 border border-border rounded-xl px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:border-purple-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold uppercase text-text-muted mb-1.5">
-                    Difficulty
-                  </label>
-                  <select
-                    value={mcqDifficulty}
-                    onChange={(e) => setMcqDifficulty(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-950 border border-border rounded-xl px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:border-purple-500"
-                  >
-                    <option value="Easy">Easy</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Hard">Hard</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase text-text-muted mb-1.5">
-                    Topic Tags
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Array, Time Complexity, OS"
-                    value={mcqTopics}
-                    onChange={(e) => setMcqTopics(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-950 border border-border rounded-xl px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:border-purple-500"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-3 pt-2">
-                <label className="block text-xs font-semibold uppercase text-text-muted">
-                  Options (Select Correct Answer)
-                </label>
-                {(["A", "B", "C", "D"] as const).map((optLetter) => (
-                  <div key={optLetter} className="flex items-center space-x-3 bg-white dark:bg-slate-950 p-2 rounded-xl border border-border">
-                    <input
-                      type="radio"
-                      name="correctOption"
-                      checked={correctOption === optLetter}
-                      onChange={() => setCorrectOption(optLetter)}
-                      className="w-4 h-4 text-purple-600 accent-purple-500 cursor-pointer"
-                    />
-                    <span className="text-sm font-bold text-text-secondary w-6">{optLetter}.</span>
-                    <input
-                      type="text"
-                      placeholder={`Option ${optLetter}`}
-                      value={
-                        optLetter === "A" ? optionA :
-                        optLetter === "B" ? optionB :
-                        optLetter === "C" ? optionC : optionD
-                      }
-                      onChange={(e) => {
-                        if (optLetter === "A") setOptionA(e.target.value);
-                        if (optLetter === "B") setOptionB(e.target.value);
-                        if (optLetter === "C") setOptionC(e.target.value);
-                        if (optLetter === "D") setOptionD(e.target.value);
-                      }}
-                      className="flex-1 bg-transparent text-sm text-text-primary focus:outline-none"
-                    />
-                  </div>
-                ))}
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase text-text-muted mb-1.5">
-                  Explanation / Editorial (Optional)
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="Explain why the selected option is correct..."
-                  value={mcqExplanation}
-                  onChange={(e) => setMcqExplanation(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-950 border border-border rounded-xl px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:border-purple-500"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end space-x-3 pt-4 border-t border-border">
-              <button
-                onClick={() => { setShowAddMCQModal(false); resetMCQForm(); }}
-                className="px-4 py-2 rounded-xl text-sm font-semibold text-text-muted hover:text-text-inverse bg-slate-100 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveMCQ}
-                className="px-5 py-2 rounded-xl text-sm font-semibold text-text-primary bg-purple-600 hover:bg-purple-700 transition-colors shadow-lg shadow-purple-600/20"
-              >
-                Save MCQ Question
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <McqQuestionModal
+        isOpen={showAddMCQModal}
+        isEditing={Boolean(editingProblem)}
+        targetLabel={selectedCompany || ""}
+        mcqTitle={mcqTitle}
+        setMcqTitle={setMcqTitle}
+        mcqDifficulty={mcqDifficulty}
+        setMcqDifficulty={setMcqDifficulty}
+        mcqTopics={mcqTopics}
+        setMcqTopics={setMcqTopics}
+        optionA={optionA}
+        setOptionA={setOptionA}
+        optionB={optionB}
+        setOptionB={setOptionB}
+        optionC={optionC}
+        setOptionC={setOptionC}
+        optionD={optionD}
+        setOptionD={setOptionD}
+        correctOption={correctOption}
+        setCorrectOption={setCorrectOption}
+        mcqExplanation={mcqExplanation}
+        setMcqExplanation={setMcqExplanation}
+        onSaveSingle={handleSaveMCQ}
+        onSaveBulk={handleSaveBulkMCQ}
+        onClose={() => { setShowAddMCQModal(false); resetMCQForm(); }}
+      />
 
       {/* MODAL: ADD / EDIT CODING PROBLEM */}
       {showAddCodingModal && (

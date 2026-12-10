@@ -33,6 +33,8 @@ export default function UserManagement() {
   const [newEmail, setNewEmail] = useState("");
   const [newRole, setNewRole] = useState("STUDENT");
   const [newPhone, setNewPhone] = useState("");
+  const [newPassword, setNewPassword] = useState("Welcome");
+  const [isSubmittingUser, setIsSubmittingUser] = useState(false);
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -132,68 +134,87 @@ export default function UserManagement() {
     }
   };
 
-  const handleManualCreate = () => {
+  const handleManualCreate = async () => {
     if (!newName.trim() || !newEmail.trim()) {
       return alert("Name and Email are required!");
     }
-    if (users.some(u => u.email?.toLowerCase() === newEmail.toLowerCase())) {
+    if (users.some(u => u.email?.toLowerCase() === newEmail.trim().toLowerCase())) {
       return alert("A user with this email already exists!");
     }
 
-    const newUser = {
-      id: "man-" + Date.now(),
-      name: newName,
-      email: newEmail,
-      role: newRole,
-      status: "active",
-      phoneNumber: newPhone || "—",
-      joined: new Date().toISOString().split('T')[0],
-      lastLoginAt: null
-    };
+    setIsSubmittingUser(true);
+    try {
+      const res = await axios.post(
+        getApiUrl("/api/v1/auth/users"),
+        {
+          name: newName.trim(),
+          email: newEmail.trim(),
+          phoneNumber: newPhone.trim() || undefined,
+          role: newRole,
+          password: newPassword.trim() || "Welcome",
+        },
+        {
+          headers: { Authorization: `Bearer ${localStorage.getItem('accessToken')}` }
+        }
+      );
 
-    setUsers(prev => [newUser, ...prev]);
-    setIsCreatingUser(false);
-    setNewName(""); setNewEmail(""); setNewPhone("");
+      const createdUser = res.data.user;
+      setUsers(prev => [createdUser, ...prev]);
 
-    if (newRole === 'COLLEGE_ADMIN' && newEmail) {
-      const savedColc = localStorage.getItem("admin_college_collections");
-      let colc = savedColc ? JSON.parse(savedColc) : [];
-      if (!colc.some((c: any) => c.collegeEmail === newEmail)) {
-        colc.push({
-          id: `colc-auto-${Date.now()}`,
-          collegeEmail: newEmail,
-          collegeName: newName || "Unknown College",
-          category: newName || "Main Collection",
-          uploadedAt: new Date().toISOString(),
-          students: []
-        });
-        localStorage.setItem("admin_college_collections", JSON.stringify(colc));
+      if (newRole === 'COLLEGE_ADMIN' && newEmail.trim()) {
+        const trimmedEmail = newEmail.trim();
+        const trimmedName = newName.trim();
+        const savedColc = localStorage.getItem("admin_college_collections");
+        let colc = savedColc ? JSON.parse(savedColc) : [];
+        if (!colc.some((c: any) => c.collegeEmail === trimmedEmail)) {
+          colc.push({
+            id: `colc-auto-${Date.now()}`,
+            collegeEmail: trimmedEmail,
+            collegeName: trimmedName || "Unknown College",
+            category: trimmedName || "Main Collection",
+            uploadedAt: new Date().toISOString(),
+            students: []
+          });
+          localStorage.setItem("admin_college_collections", JSON.stringify(colc));
+        }
+
+        const savedColleges = localStorage.getItem("admin_colleges_v2");
+        let collegesV2 = savedColleges ? JSON.parse(savedColleges) : [];
+        if (!collegesV2.some((c: any) => c.name === trimmedName)) {
+          collegesV2.push({
+            id: "col-auto-" + Date.now(),
+            name: trimmedName || "Unknown College",
+            tutors: []
+          });
+          localStorage.setItem("admin_colleges_v2", JSON.stringify(collegesV2));
+        }
       }
 
-      const savedColleges = localStorage.getItem("admin_colleges_v2");
-      let collegesV2 = savedColleges ? JSON.parse(savedColleges) : [];
-      if (!collegesV2.some((c: any) => c.name === newName)) {
-        collegesV2.push({
-          id: "col-auto-" + Date.now(),
-          name: newName || "Unknown College",
-          tutors: []
-        });
-        localStorage.setItem("admin_colleges_v2", JSON.stringify(collegesV2));
-      }
+      setIsCreatingUser(false);
+      setNewName("");
+      setNewEmail("");
+      setNewPhone("");
+      setNewRole("STUDENT");
+      setNewPassword("Welcome");
+
+      alert("User successfully created!");
+    } catch (error: any) {
+      console.error("Failed to create user:", error);
+      alert(error.response?.data?.error || "Failed to create user");
+    } finally {
+      setIsSubmittingUser(false);
     }
-
-    alert("User successfully created!");
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file && (file.type === "text/csv" || file.name.endsWith(".csv"))) {
       const reader = new FileReader();
-      reader.onload = (event) => {
+      reader.onload = async (event) => {
         const text = event.target?.result as string;
         if (!text) return;
 
-        const lines = text.split('\n').filter(line => line.trim() !== '');
+        const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
         if (lines.length < 2) {
           alert("CSV file seems empty or missing data.");
           return;
@@ -202,6 +223,8 @@ export default function UserManagement() {
         const headers = lines[0].toLowerCase().split(',').map(h => h.trim());
         const nameIdx = headers.indexOf('name');
         const emailIdx = headers.indexOf('email');
+        const phoneIdx = headers.findIndex(h => h === 'phone' || h === 'phonenumber');
+        const passwordIdx = headers.indexOf('password');
 
         if (nameIdx === -1 || emailIdx === -1) {
           alert("CSV must contain 'name' and 'email' columns.");
@@ -209,10 +232,10 @@ export default function UserManagement() {
         }
 
         const existingEmails = new Set(users.map(u => u.email?.toLowerCase()));
-        const newUsers: any[] = [];
+        const usersToCreate: any[] = [];
         let duplicatesSkipped = 0;
 
-        lines.slice(1).forEach((line, idx) => {
+        lines.slice(1).forEach((line) => {
           const cols = line.split(',').map(c => c.trim());
           const name = cols[nameIdx] || "Unknown";
           const email = cols[emailIdx]?.toLowerCase();
@@ -223,26 +246,43 @@ export default function UserManagement() {
           }
 
           existingEmails.add(email);
-          newUsers.push({
-            id: "csv-" + Date.now() + idx,
-            name: name,
-            email: cols[emailIdx], // preserve original casing
+          usersToCreate.push({
+            name,
+            email: cols[emailIdx],
             role: uploadRole,
-            status: "active",
-            phoneNumber: "—",
-            joined: new Date().toISOString().split('T')[0]
+            phoneNumber: phoneIdx !== -1 ? cols[phoneIdx] || undefined : undefined,
+            password: passwordIdx !== -1 && cols[passwordIdx] ? cols[passwordIdx] : "Welcome",
           });
         });
 
-        if (newUsers.length > 0) {
-          setUsers(prev => [...newUsers, ...prev]);
+        if (usersToCreate.length === 0) {
+          alert(`No new users imported. Skipped ${duplicatesSkipped} duplicate or invalid emails.`);
+          return;
         }
 
-        let alertMsg = `Successfully imported ${newUsers.length} users and assigned them the ${uploadRole} role!`;
-        if (duplicatesSkipped > 0) {
-          alertMsg += ` Skipped ${duplicatesSkipped} duplicate or invalid emails.`;
+        try {
+          const res = await axios.post(
+            getApiUrl("/api/v1/auth/users/bulk"),
+            { users: usersToCreate },
+            { headers: { Authorization: `Bearer ${localStorage.getItem('accessToken')}` } }
+          );
+
+          const createdUsers = Array.isArray(res.data?.createdUsers) ? res.data.createdUsers : [];
+          const totalSkipped = duplicatesSkipped + (res.data?.skippedCount || 0);
+
+          if (createdUsers.length > 0) {
+            setUsers(prev => [...createdUsers, ...prev]);
+          }
+
+          let alertMsg = `Successfully imported ${createdUsers.length} users and assigned them the ${uploadRole} role!`;
+          if (totalSkipped > 0) {
+            alertMsg += ` Skipped ${totalSkipped} duplicate or invalid emails.`;
+          }
+          alert(alertMsg);
+        } catch (error: any) {
+          console.error("Failed to import users:", error);
+          alert(error.response?.data?.error || "Failed to import users");
         }
-        alert(alertMsg);
       };
       reader.readAsText(file);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -357,7 +397,7 @@ export default function UserManagement() {
               <X className="w-5 h-5" />
             </button>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
             <div>
               <label className="text-xs font-bold text-text-muted block mb-1">Full Name *</label>
               <input type="text" value={newName} onChange={e => setNewName(e.target.value)} placeholder="e.g. John Doe" className="w-full bg-white dark:bg-[#1a2333] border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary" />
@@ -379,11 +419,16 @@ export default function UserManagement() {
                 <option value="ADMIN">Admin</option>
               </select>
             </div>
+            <div>
+              <label className="text-xs font-bold text-text-muted block mb-1">Password</label>
+              <input type="text" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Welcome (default)" className="w-full bg-white dark:bg-[#1a2333] border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary" />
+            </div>
           </div>
-          <div className="mt-6 flex justify-end">
-            <button onClick={handleManualCreate} className="bg-primary hover:bg-primary text-text-inverse px-6 py-2 rounded-lg font-bold flex items-center shadow-lg transition-colors">
+          <div className="mt-6 flex items-center justify-between">
+            <span className="text-xs text-text-muted">Default password is <span className="font-semibold text-text-primary">Welcome</span> if left unchanged.</span>
+            <button onClick={handleManualCreate} disabled={isSubmittingUser} className="bg-primary hover:bg-primary disabled:opacity-50 text-text-inverse px-6 py-2 rounded-lg font-bold flex items-center shadow-lg transition-colors">
               <Save className="w-4 h-4 mr-2" />
-              Save User
+              {isSubmittingUser ? "Saving..." : "Save User"}
             </button>
           </div>
         </div>

@@ -6,7 +6,7 @@ import { invalidateCachePattern } from '../middlewares/cacheMiddleware';
 
 const syncTutorUsers = async (tutors: any[]) => {
   if (!tutors || tutors.length === 0) return;
-  const hashedPassword = await bcrypt.hash("Pass123@", 10);
+  const hashedPassword = await bcrypt.hash("Welcome", 10);
 
   for (const t of tutors) {
     if (t.email) {
@@ -538,6 +538,8 @@ export const assignCourseInstructor = async (req: AuthenticatedRequest, res: Res
         trainerId: trainerId || null
       }
     });
+
+    await syncTutorUsers([{ name, email, phone }]);
 
     const updatedCourse = await prisma.collegeCourseCategory.findUnique({
       where: { id },

@@ -41,6 +41,44 @@ async function verifyTurnstile(token: string) {
 }
 
 export class AuthController {
+  private static readonly DEFAULT_ADMIN_CREATED_PASSWORD = "Welcome";
+  private static readonly ALLOWED_ROLES = new Set(["STUDENT", "INSTRUCTOR", "COLLEGE_ADMIN", "ADMIN"]);
+
+  private static resolveNameParts(name?: string, firstName?: string, lastName?: string) {
+    const trimmedName = typeof name === "string" ? name.trim() : "";
+    const parts = trimmedName ? trimmedName.split(/\s+/) : [];
+    const resolvedFirstName = (typeof firstName === "string" && firstName.trim()) || parts[0] || "";
+    const resolvedLastName =
+      typeof lastName === "string" ? lastName.trim() : parts.slice(1).join(" ").trim();
+    return { firstName: resolvedFirstName, lastName: resolvedLastName };
+  }
+
+  private static formatAdminUser(user: {
+    id: string;
+    email: string;
+    role: string;
+    status: string;
+    phoneNumber: string | null;
+    createdAt: Date;
+    lastLoginAt: Date | null;
+    profile: { firstName: string; lastName: string } | null;
+  }) {
+    const fullName = user.profile
+      ? `${user.profile.firstName} ${user.profile.lastName}`.trim()
+      : "Unknown User";
+    return {
+      id: user.id,
+      name: fullName || "Unknown User",
+      email: user.email,
+      role: user.role,
+      status: user.status === "BANNED" ? "banned" : "active",
+      phoneNumber: user.phoneNumber || "—",
+      joined: user.createdAt.toISOString().split("T")[0],
+      section: "New User",
+      lastLoginAt: user.lastLoginAt,
+    };
+  }
+
   /**
    * Revoke all existing active sessions for a user, emit force-logout via Socket.IO,
    * and invalidate Redis session keys.
@@ -478,21 +516,168 @@ export class AuthController {
 
       const formattedUsers = users
         .filter(user => !collegeStudentEmails.has(user.email.toLowerCase().trim()))
-        .map(user => ({
-          id: user.id,
-          name: user.profile ? `${user.profile.firstName} ${user.profile.lastName}` : "Unknown User",
-          email: user.email,
-          role: user.role,
-          status: user.status === "BANNED" ? "banned" : "active",
-          joined: user.createdAt.toISOString().split("T")[0],
-          section: "New User",
-          lastLoginAt: user.lastLoginAt
-        }));
+        .map(user => AuthController.formatAdminUser(user));
 
       return res.status(200).json(formattedUsers);
     } catch (err: any) {
       logger.error(`Get all users failed: ${err.message}`);
       return res.status(500).json({ error: "Failed to fetch users" });
+    }
+  }
+
+  public static async createUser(req: AuthenticatedRequest, res: Response) {
+    const { name, firstName, lastName, phoneNumber, role, password } = req.body;
+    const email = typeof req.body.email === "string" ? req.body.email.toLowerCase().trim() : "";
+    const resolvedName = AuthController.resolveNameParts(name, firstName, lastName);
+
+    if (!email || !resolvedName.firstName) {
+      return res.status(400).json({ error: "Name and email are required" });
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({ error: "Invalid email format" });
+    }
+
+    try {
+      const existingUser = await prisma.user.findUnique({ where: { email } });
+      if (existingUser) {
+        return res.status(409).json({ error: "A user with this email already exists" });
+      }
+
+      const rawPassword =
+        typeof password === "string" && password.trim().length > 0
+          ? password
+          : AuthController.DEFAULT_ADMIN_CREATED_PASSWORD;
+      const passwordHash = await bcrypt.hash(rawPassword, 12);
+
+      const normalizedRole = typeof role === "string" ? role.toUpperCase().trim() : "STUDENT";
+      const resolvedRole = AuthController.ALLOWED_ROLES.has(normalizedRole)
+        ? normalizedRole
+        : "STUDENT";
+
+      const user = await prisma.user.create({
+        data: {
+          email,
+          passwordHash,
+          phoneNumber: typeof phoneNumber === "string" && phoneNumber.trim() ? phoneNumber.trim() : null,
+          role: resolvedRole,
+          profile: {
+            create: {
+              firstName: resolvedName.firstName,
+              lastName: resolvedName.lastName,
+            },
+          },
+        },
+        include: {
+          profile: true,
+        },
+      });
+
+      invalidateCacheKey("cache:/api/v1/admin/dashboard-stats").catch(() => {});
+      logger.info(`Admin created user: ${user.id} (${user.role})`);
+
+      return res.status(201).json({
+        message: "User created successfully",
+        user: AuthController.formatAdminUser(user),
+      });
+    } catch (err: any) {
+      logger.error(`Admin create user failed: ${err.message}`);
+      return res.status(500).json({ error: "Failed to create user" });
+    }
+  }
+
+  public static async bulkCreateUsers(req: AuthenticatedRequest, res: Response) {
+    const incomingUsers = Array.isArray(req.body?.users) ? req.body.users : null;
+    if (!incomingUsers || incomingUsers.length === 0) {
+      return res.status(400).json({ error: "Users array is required" });
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const candidateEmails = incomingUsers
+      .map((u: any) => (typeof u?.email === "string" ? u.email.toLowerCase().trim() : ""))
+      .filter((e: string) => emailRegex.test(e));
+
+    try {
+      const existingUsers = await prisma.user.findMany({
+        where: { email: { in: candidateEmails } },
+        select: { email: true },
+      });
+      const existingEmailSet = new Set(existingUsers.map((u) => u.email.toLowerCase().trim()));
+      const defaultPasswordHash = await bcrypt.hash(
+        AuthController.DEFAULT_ADMIN_CREATED_PASSWORD,
+        12
+      );
+
+      const createdUsers: ReturnType<typeof AuthController.formatAdminUser>[] = [];
+      let skippedCount = 0;
+
+      for (const entry of incomingUsers) {
+        const email = typeof entry?.email === "string" ? entry.email.toLowerCase().trim() : "";
+        if (!email || !emailRegex.test(email) || existingEmailSet.has(email)) {
+          skippedCount++;
+          continue;
+        }
+
+        const resolvedName = AuthController.resolveNameParts(
+          entry?.name,
+          entry?.firstName,
+          entry?.lastName
+        );
+        if (!resolvedName.firstName) {
+          resolvedName.firstName = "User";
+        }
+
+        const rawPassword =
+          typeof entry?.password === "string" && entry.password.trim().length > 0
+            ? entry.password
+            : null;
+        const passwordHash = rawPassword
+          ? await bcrypt.hash(rawPassword, 12)
+          : defaultPasswordHash;
+
+        const normalizedRole =
+          typeof entry?.role === "string" ? entry.role.toUpperCase().trim() : "STUDENT";
+        const resolvedRole = AuthController.ALLOWED_ROLES.has(normalizedRole)
+          ? normalizedRole
+          : "STUDENT";
+
+        existingEmailSet.add(email);
+        const created = await prisma.user.create({
+          data: {
+            email,
+            passwordHash,
+            phoneNumber:
+              typeof entry?.phoneNumber === "string" && entry.phoneNumber.trim()
+                ? entry.phoneNumber.trim()
+                : null,
+            role: resolvedRole,
+            profile: {
+              create: {
+                firstName: resolvedName.firstName,
+                lastName: resolvedName.lastName,
+              },
+            },
+          },
+          include: {
+            profile: true,
+          },
+        });
+
+        createdUsers.push(AuthController.formatAdminUser(created));
+      }
+
+      if (createdUsers.length > 0) {
+        invalidateCacheKey("cache:/api/v1/admin/dashboard-stats").catch(() => {});
+      }
+
+      return res.status(201).json({
+        createdUsers,
+        skippedCount,
+      });
+    } catch (err: any) {
+      logger.error(`Admin bulk create users failed: ${err.message}`);
+      return res.status(500).json({ error: "Failed to import users" });
     }
   }
 

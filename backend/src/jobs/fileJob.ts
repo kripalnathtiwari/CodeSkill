@@ -72,7 +72,7 @@ export const processCsvImportJob = async (params: {
     data: { totalItems },
   });
 
-  const defaultPasswordHash = params.target === "STUDENTS" ? await bcrypt.hash("Welcome@123", 10) : "";
+  const defaultPasswordHash = params.target === "STUDENTS" ? await bcrypt.hash("Welcome", 10) : "";
 
   for (let i = 0; i < totalItems; i += CHUNK_SIZE) {
     const chunk = rows.slice(i, i + CHUNK_SIZE);

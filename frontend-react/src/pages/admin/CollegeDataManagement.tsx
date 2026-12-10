@@ -188,7 +188,11 @@ export default function CollegeDataManagement() {
             phoneNumber: p.phone,
             role: "STUDENT" as const,
           }))
-        ).catch((err) => console.warn("Failed to provision CSV students:", err));
+        ).then((res) => {
+          if (!res.ok) {
+            alert(`Saved locally, but login account creation failed: ${res.error}`);
+          }
+        });
         alert(`Successfully added ${parsed.length} new students.`);
       } else if (invalidCount === 0) {
         alert("No valid student data found in the CSV.");
@@ -238,7 +242,11 @@ export default function CollegeDataManagement() {
         phoneNumber: newStudent.phone,
         role: "STUDENT",
       },
-    ]).catch((err) => console.warn("Failed to provision manual student:", err));
+    ]).then((res) => {
+      if (!res.ok) {
+        alert(`Saved locally, but login account creation failed: ${res.error}`);
+      }
+    });
     setNewStudent({ name: "", emailPrefix: "", emailDomain: "", regNum: "", phone: "" });
     setAddingStudentTo(null);
   };

@@ -238,3 +238,84 @@ test("assignCourseInstructor provisions new instructor user with default passwor
     (prisma.user as any).create = origUserCreate;
   }
 });
+
+test("User created by admin with default password can log in with 'Welcome'", async () => {
+  const origFindUnique = prisma.user.findUnique;
+  const origCreate = prisma.user.create;
+  const origUpdate = prisma.user.update;
+  const origSessionFindMany = prisma.deviceSession.findMany;
+  const origSessionCreate = prisma.deviceSession.create;
+  const origTransaction = prisma.$transaction;
+
+  let storedUser: any = null;
+
+  (prisma.user as any).findUnique = async ({ where }: any) => {
+    if (storedUser && where.email === storedUser.email) {
+      return storedUser;
+    }
+    return null;
+  };
+  (prisma.user as any).create = async (args: any) => {
+    storedUser = {
+      id: "user-alex-1",
+      email: args.data.email,
+      passwordHash: args.data.passwordHash,
+      role: args.data.role,
+      status: "ACTIVE",
+      phoneNumber: args.data.phoneNumber,
+      createdAt: new Date("2026-12-10T00:00:00.000Z"),
+      lastLoginAt: null,
+      profile: {
+        firstName: args.data.profile.create.firstName,
+        lastName: args.data.profile.create.lastName,
+      },
+    };
+    return storedUser;
+  };
+  (prisma.deviceSession as any).findMany = async () => [];
+  (prisma.deviceSession as any).create = (args: any) => args;
+  (prisma.user as any).update = (args: any) => args;
+  (prisma as any).$transaction = async (ops: any[]) => ops;
+
+  try {
+    const createRes = createMockRes();
+    await AuthController.createUser(
+      {
+        user: { role: "ADMIN" },
+        body: {
+          name: "Alex",
+          email: "Alex123@gmail.com",
+          role: "STUDENT",
+        },
+      } as any,
+      createRes
+    );
+    assert.equal(createRes._status, 201);
+    assert.equal(storedUser.email, "alex123@gmail.com");
+
+    const loginRes = createMockRes();
+    await AuthController.login(
+      {
+        body: {
+          email: "Alex123@gmail.com",
+          password: "Welcome",
+          cfToken: "test-turnstile-token",
+        },
+        headers: { "user-agent": "node-test" },
+        ip: "127.0.0.1",
+      } as any,
+      loginRes
+    );
+
+    assert.equal(loginRes._status, 200);
+    assert.ok(loginRes._body.accessToken);
+    assert.equal(loginRes._body.user.email, "alex123@gmail.com");
+  } finally {
+    (prisma.user as any).findUnique = origFindUnique;
+    (prisma.user as any).create = origCreate;
+    (prisma.user as any).update = origUpdate;
+    (prisma.deviceSession as any).findMany = origSessionFindMany;
+    (prisma.deviceSession as any).create = origSessionCreate;
+    (prisma as any).$transaction = origTransaction;
+  }
+});

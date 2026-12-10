@@ -1624,7 +1624,11 @@ function CollegeResultsTab({ collegeName }: { collegeName: string }) {
         email: newStudentForm.email.trim(),
         role: "STUDENT",
       },
-    ]).catch((err) => console.warn("Failed to provision student account:", err));
+    ]).then((res) => {
+      if (!res.ok) {
+        alert(`Student record saved locally, but login account creation failed: ${res.error}`);
+      }
+    });
 
     setIsAddStudentModalOpen(false);
     setNewStudentForm({

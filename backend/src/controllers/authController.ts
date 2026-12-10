@@ -43,6 +43,21 @@ async function verifyTurnstile(token: string) {
 export class AuthController {
   private static readonly DEFAULT_ADMIN_CREATED_PASSWORD = "Welcome";
   private static readonly ALLOWED_ROLES = new Set(["STUDENT", "INSTRUCTOR", "COLLEGE_ADMIN", "ADMIN"]);
+  private static readonly ROLE_ALIASES: Record<string, string> = {
+    TRAINER: "INSTRUCTOR",
+    TUTOR: "INSTRUCTOR",
+    SCHOOL: "COLLEGE_ADMIN",
+    COLLEGE: "COLLEGE_ADMIN",
+  };
+
+  private static resolveRole(role: unknown, requesterRole?: string): string {
+    if (requesterRole === "COLLEGE_ADMIN") {
+      return "STUDENT";
+    }
+    const raw = typeof role === "string" ? role.toUpperCase().trim() : "STUDENT";
+    const mapped = AuthController.ROLE_ALIASES[raw] || raw;
+    return AuthController.ALLOWED_ROLES.has(mapped) ? mapped : "STUDENT";
+  }
 
   private static resolveNameParts(name?: string, firstName?: string, lastName?: string) {
     const trimmedName = typeof name === "string" ? name.trim() : "";
@@ -551,13 +566,7 @@ export class AuthController {
           : AuthController.DEFAULT_ADMIN_CREATED_PASSWORD;
       const passwordHash = await bcrypt.hash(rawPassword, 12);
 
-      const normalizedRole = typeof role === "string" ? role.toUpperCase().trim() : "STUDENT";
-      const resolvedRole =
-        req.user?.role === "COLLEGE_ADMIN"
-          ? "STUDENT"
-          : AuthController.ALLOWED_ROLES.has(normalizedRole)
-            ? normalizedRole
-            : "STUDENT";
+      const resolvedRole = AuthController.resolveRole(role, req.user?.role);
 
       const user = await prisma.user.create({
         data: {
@@ -653,14 +662,7 @@ export class AuthController {
           ? await bcrypt.hash(rawPassword, 12)
           : defaultPasswordHash;
 
-        const normalizedRole =
-          typeof entry?.role === "string" ? entry.role.toUpperCase().trim() : "STUDENT";
-        const resolvedRole =
-          req.user?.role === "COLLEGE_ADMIN"
-            ? "STUDENT"
-            : AuthController.ALLOWED_ROLES.has(normalizedRole)
-              ? normalizedRole
-              : "STUDENT";
+        const resolvedRole = AuthController.resolveRole(entry?.role, req.user?.role);
 
         existingByEmail.set(email, { id: "", email, passwordHash });
         const created = await prisma.user.create({

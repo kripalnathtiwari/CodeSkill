@@ -136,7 +136,11 @@ export default function CollegeCollection({ targetCollegeName, targetCollegeEmai
             phoneNumber: s.phone,
             role: "STUDENT" as const,
           }))
-        ).catch((err) => console.warn("Failed to provision collection students:", err));
+        ).then((res) => {
+          if (!res.ok) {
+            alert(`Saved locally, but login account creation failed: ${res.error}`);
+          }
+        });
         alert(`Successfully imported ${newStudents.length} students into category: ${categoryInput}!`);
         setIsUploading(false);
         setCategoryInput("");
@@ -172,7 +176,11 @@ export default function CollegeCollection({ targetCollegeName, targetCollegeEmai
           email: adminCollegeEmailInput.trim(),
           role: "COLLEGE_ADMIN",
         },
-      ]).catch((err) => console.warn("Failed to provision school admin:", err));
+      ]).then((res) => {
+        if (!res.ok) {
+          alert(`Collection saved locally, but school admin login creation failed: ${res.error}`);
+        }
+      });
     }
     setIsAddingManually(false);
     setCategoryInput("");
@@ -204,7 +212,11 @@ export default function CollegeCollection({ targetCollegeName, targetCollegeEmai
         phoneNumber: newStudent.phone,
         role: "STUDENT",
       },
-    ]).catch((err) => console.warn("Failed to provision manual student:", err));
+    ]).then((res) => {
+      if (!res.ok) {
+        alert(`Saved locally, but login account creation failed: ${res.error}`);
+      }
+    });
     setNewStudent({ name: "", email: "", regNum: "", phone: "" });
     setIsAddingStudentTo(null);
   };

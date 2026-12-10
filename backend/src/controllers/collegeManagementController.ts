@@ -4,77 +4,84 @@ import bcrypt from 'bcryptjs';
 import prisma from '../config/db';
 import { invalidateCachePattern } from '../middlewares/cacheMiddleware';
 
-const syncTutorUsers = async (tutors: any[]) => {
-  if (!tutors || tutors.length === 0) return;
-  const hashedPassword = await bcrypt.hash("Welcome", 10);
+const DEFAULT_USER_PASSWORD = "Welcome";
 
-  for (const t of tutors) {
-    if (t.email) {
-      const email = t.email.toLowerCase();
-      const existingUser = await prisma.user.findUnique({ where: { email } });
+const provisionUsersWithDefaultPassword = async (
+  entries: Array<{ email?: string | null; name?: string | null; phone?: string | null }>,
+  options: { role: "INSTRUCTOR" | "STUDENT" | "COLLEGE_ADMIN"; fallbackName: string; upgradeFromStudent?: boolean }
+) => {
+  if (!entries || entries.length === 0) return;
+  const hashedPassword = await bcrypt.hash(DEFAULT_USER_PASSWORD, 10);
 
-      if (!existingUser) {
-        // Create new user with INSTRUCTOR role
-        await prisma.user.create({
-          data: {
-            email,
-            passwordHash: hashedPassword,
-            role: "INSTRUCTOR",
-            phoneNumber: t.phone || null,
-            profile: {
-              create: {
-                firstName: t.name || "Instructor",
-                lastName: "",
-              }
-            }
-          }
-        });
-      } else if (existingUser.role === "STUDENT") {
-        // Upgrade role to INSTRUCTOR if they were just a student
+  for (const entry of entries) {
+    const email = typeof entry.email === "string" ? entry.email.toLowerCase().trim() : "";
+    if (!email || !email.includes("@")) continue;
+
+    const existingUser = await prisma.user.findUnique({ where: { email } });
+
+    if (!existingUser) {
+      const fullName = (entry.name || options.fallbackName).trim();
+      const parts = fullName.split(/\s+/);
+      const firstName = parts[0] || options.fallbackName;
+      const lastName = parts.slice(1).join(" ");
+
+      await prisma.user.create({
+        data: {
+          email,
+          passwordHash: hashedPassword,
+          role: options.role,
+          phoneNumber: entry.phone || null,
+          profile: {
+            create: {
+              firstName,
+              lastName,
+            },
+          },
+        },
+      });
+    } else {
+      const updateData: { role?: string; passwordHash?: string } = {};
+      if (!existingUser.passwordHash) {
+        updateData.passwordHash = hashedPassword;
+      }
+      if (options.upgradeFromStudent && existingUser.role === "STUDENT") {
+        updateData.role = options.role;
+      }
+      if (Object.keys(updateData).length > 0) {
         await prisma.user.update({
           where: { email },
-          data: { role: "INSTRUCTOR" }
+          data: updateData,
         });
       }
     }
   }
 };
 
-const syncStudentUsers = async (students: any[]) => {
-  if (!students || students.length === 0) return;
-  const hashedPassword = await bcrypt.hash("Welcome", 10);
+export const syncTutorUsers = async (tutors: any[]) => {
+  await provisionUsersWithDefaultPassword(tutors, {
+    role: "INSTRUCTOR",
+    fallbackName: "Instructor",
+    upgradeFromStudent: true,
+  });
+};
 
-  for (const s of students) {
-    if (s.email) {
-      const email = s.email.toLowerCase();
-      const existingUser = await prisma.user.findUnique({ where: { email } });
+export const syncStudentUsers = async (students: any[]) => {
+  await provisionUsersWithDefaultPassword(students, {
+    role: "STUDENT",
+    fallbackName: "Student",
+  });
+};
 
-      if (!existingUser) {
-        let firstName = s.name || "Student";
-        let lastName = "";
-        const nameParts = firstName.split(" ");
-        if (nameParts.length > 1) {
-          firstName = nameParts[0];
-          lastName = nameParts.slice(1).join(" ");
-        }
-
-        await prisma.user.create({
-          data: {
-            email,
-            passwordHash: hashedPassword,
-            role: "STUDENT",
-            phoneNumber: s.phone || null,
-            profile: {
-              create: {
-                firstName: firstName,
-                lastName: lastName,
-              }
-            }
-          }
-        });
-      }
+export const syncCollegeAdminUser = async (name?: string | null, adminEmail?: string | null) => {
+  if (!adminEmail) return;
+  await provisionUsersWithDefaultPassword(
+    [{ email: adminEmail, name: name || "College Admin" }],
+    {
+      role: "COLLEGE_ADMIN",
+      fallbackName: "College Admin",
+      upgradeFromStudent: true,
     }
-  }
+  );
 };
 
 export const getAllInstitutions = async (req: AuthenticatedRequest, res: Response) => {
@@ -139,7 +146,8 @@ export const createInstitution = async (req: AuthenticatedRequest, res: Response
       include: { tutors: true }
     });
 
-    // Create user accounts for the tutors
+    // Create user accounts for the school admin and tutors
+    await syncCollegeAdminUser(name, adminEmail);
     await syncTutorUsers(tutors);
     await invalidateCachePattern('/api/v1/college-management');
 
@@ -180,7 +188,8 @@ export const updateInstitution = async (req: AuthenticatedRequest, res: Response
       include: { tutors: true }
     });
 
-    // Create or update user accounts for the tutors
+    // Create or update user accounts for the school admin and tutors
+    await syncCollegeAdminUser(name, adminEmail);
     await syncTutorUsers(tutors);
     await invalidateCachePattern('/api/v1/college-management');
 

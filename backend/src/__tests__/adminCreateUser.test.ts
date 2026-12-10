@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
 import prisma from "../config/db";
 import AuthController from "../controllers/authController";
-import { assignCourseInstructor } from "../controllers/collegeManagementController";
+import { assignCourseInstructor, createInstitution } from "../controllers/collegeManagementController";
 import { closeAllRedisConnections } from "../lib/redis";
 import { clearMemoryCacheForTests } from "../middlewares/cacheMiddleware";
 
@@ -91,10 +91,19 @@ test("AuthController.createUser defaults password to 'Welcome' when omitted", as
 test("AuthController.bulkCreateUsers defaults password to 'Welcome' and skips duplicates", async () => {
   const origFindMany = prisma.user.findMany;
   const origCreate = prisma.user.create;
+  const origUpdate = prisma.user.update;
 
   const createdRecords: any[] = [];
+  const updatedRecords: any[] = [];
 
-  (prisma.user as any).findMany = async () => [{ email: "existing@example.com" }];
+  (prisma.user as any).findMany = async () => [
+    { id: "u-existing-1", email: "existing@example.com", passwordHash: "already-set" },
+    { id: "u-existing-2", email: "nopass@example.com", passwordHash: "" },
+  ];
+  (prisma.user as any).update = async (args: any) => {
+    updatedRecords.push(args);
+    return { id: args.where.id, ...args.data };
+  };
   (prisma.user as any).create = async (args: any) => {
     createdRecords.push(args.data);
     return {
@@ -116,10 +125,12 @@ test("AuthController.bulkCreateUsers defaults password to 'Welcome' and skips du
     const res = createMockRes();
     await AuthController.bulkCreateUsers(
       {
+        user: { role: "COLLEGE_ADMIN" },
         body: {
           users: [
-            { name: "Existing User", email: "existing@example.com", role: "STUDENT" },
-            { name: "New Student", email: "new.student@example.com", role: "STUDENT" },
+            { name: "Existing User", email: "existing@example.com", role: "ADMIN" },
+            { name: "No Pass User", email: "nopass@example.com", role: "STUDENT" },
+            { name: "New Student", email: "new.student@example.com", role: "ADMIN" },
           ],
         },
       } as any,
@@ -128,12 +139,64 @@ test("AuthController.bulkCreateUsers defaults password to 'Welcome' and skips du
 
     assert.equal(res._status, 201);
     assert.equal(res._body.createdUsers.length, 1);
-    assert.equal(res._body.skippedCount, 1);
+    assert.equal(res._body.skippedCount, 2);
     assert.equal(createdRecords[0].email, "new.student@example.com");
+    assert.equal(createdRecords[0].role, "STUDENT");
     assert.equal(await bcrypt.compare("Welcome", createdRecords[0].passwordHash), true);
+    assert.equal(updatedRecords.length, 1);
+    assert.equal(updatedRecords[0].where.id, "u-existing-2");
+    assert.equal(await bcrypt.compare("Welcome", updatedRecords[0].data.passwordHash), true);
   } finally {
     (prisma.user as any).findMany = origFindMany;
     (prisma.user as any).create = origCreate;
+    (prisma.user as any).update = origUpdate;
+  }
+});
+
+test("createInstitution provisions school admin and tutors with default password 'Welcome'", async () => {
+  const origInstitutionCreate = prisma.collegeInstitution.create;
+  const origUserFindUnique = prisma.user.findUnique;
+  const origUserCreate = prisma.user.create;
+
+  const createdUsers: any[] = [];
+
+  (prisma.collegeInstitution as any).create = async (args: any) => ({
+    id: "inst-100",
+    name: args.data.name,
+    adminEmail: args.data.adminEmail,
+    tutors: [],
+  });
+  (prisma.user as any).findUnique = async () => null;
+  (prisma.user as any).create = async (args: any) => {
+    createdUsers.push(args.data);
+    return { id: `u-${createdUsers.length}`, ...args.data };
+  };
+
+  try {
+    const res = createMockRes();
+    await createInstitution(
+      {
+        body: {
+          name: "Springfield High",
+          adminEmail: "school@springfield.edu",
+          tutors: [{ name: "Trainer Bob", email: "bob@springfield.edu", phone: "9876543210" }],
+        },
+      } as any,
+      res
+    );
+
+    assert.equal(res._status, 201);
+    assert.equal(createdUsers.length, 2);
+    assert.equal(createdUsers[0].email, "school@springfield.edu");
+    assert.equal(createdUsers[0].role, "COLLEGE_ADMIN");
+    assert.equal(await bcrypt.compare("Welcome", createdUsers[0].passwordHash), true);
+    assert.equal(createdUsers[1].email, "bob@springfield.edu");
+    assert.equal(createdUsers[1].role, "INSTRUCTOR");
+    assert.equal(await bcrypt.compare("Welcome", createdUsers[1].passwordHash), true);
+  } finally {
+    (prisma.collegeInstitution as any).create = origInstitutionCreate;
+    (prisma.user as any).findUnique = origUserFindUnique;
+    (prisma.user as any).create = origUserCreate;
   }
 });
 

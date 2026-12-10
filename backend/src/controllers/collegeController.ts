@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import prisma from '../config/db';
+import { syncStudentUsers } from './collegeManagementController';
 
 export const getAllColleges = async (req: Request, res: Response) => {
   try {
@@ -40,6 +41,10 @@ export const createCollege = async (req: Request, res: Response) => {
       include: { students: true }
     });
 
+    if (Array.isArray(students) && students.length > 0) {
+      await syncStudentUsers(students);
+    }
+
     res.status(201).json(newCollection);
   } catch (error) {
     console.error('Error creating collection:', error);
@@ -73,6 +78,10 @@ export const updateCollege = async (req: Request, res: Response) => {
       },
       include: { students: true }
     });
+
+    if (Array.isArray(students) && students.length > 0) {
+      await syncStudentUsers(students);
+    }
 
     res.status(200).json(updatedCollection);
   } catch (error) {

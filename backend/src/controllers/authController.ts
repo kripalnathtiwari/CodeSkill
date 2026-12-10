@@ -246,7 +246,7 @@ export class AuthController {
 
   public static async login(req: Request, res: Response) {
     const { password, cfToken } = req.body;
-    const email = req.body.email?.toLowerCase();
+    const email = req.body.email?.toLowerCase().trim();
 
     if (!email || !password) {
       return res.status(400).json({ error: "Missing email or password" });
@@ -552,9 +552,12 @@ export class AuthController {
       const passwordHash = await bcrypt.hash(rawPassword, 12);
 
       const normalizedRole = typeof role === "string" ? role.toUpperCase().trim() : "STUDENT";
-      const resolvedRole = AuthController.ALLOWED_ROLES.has(normalizedRole)
-        ? normalizedRole
-        : "STUDENT";
+      const resolvedRole =
+        req.user?.role === "COLLEGE_ADMIN"
+          ? "STUDENT"
+          : AuthController.ALLOWED_ROLES.has(normalizedRole)
+            ? normalizedRole
+            : "STUDENT";
 
       const user = await prisma.user.create({
         data: {
@@ -601,9 +604,11 @@ export class AuthController {
     try {
       const existingUsers = await prisma.user.findMany({
         where: { email: { in: candidateEmails } },
-        select: { email: true },
+        select: { id: true, email: true, passwordHash: true },
       });
-      const existingEmailSet = new Set(existingUsers.map((u) => u.email.toLowerCase().trim()));
+      const existingByEmail = new Map(
+        existingUsers.map((u) => [u.email.toLowerCase().trim(), u])
+      );
       const defaultPasswordHash = await bcrypt.hash(
         AuthController.DEFAULT_ADMIN_CREATED_PASSWORD,
         12
@@ -614,7 +619,19 @@ export class AuthController {
 
       for (const entry of incomingUsers) {
         const email = typeof entry?.email === "string" ? entry.email.toLowerCase().trim() : "";
-        if (!email || !emailRegex.test(email) || existingEmailSet.has(email)) {
+        if (!email || !emailRegex.test(email)) {
+          skippedCount++;
+          continue;
+        }
+
+        const existing = existingByEmail.get(email);
+        if (existing) {
+          if (!existing.passwordHash) {
+            await prisma.user.update({
+              where: { id: existing.id },
+              data: { passwordHash: defaultPasswordHash },
+            });
+          }
           skippedCount++;
           continue;
         }
@@ -638,11 +655,14 @@ export class AuthController {
 
         const normalizedRole =
           typeof entry?.role === "string" ? entry.role.toUpperCase().trim() : "STUDENT";
-        const resolvedRole = AuthController.ALLOWED_ROLES.has(normalizedRole)
-          ? normalizedRole
-          : "STUDENT";
+        const resolvedRole =
+          req.user?.role === "COLLEGE_ADMIN"
+            ? "STUDENT"
+            : AuthController.ALLOWED_ROLES.has(normalizedRole)
+              ? normalizedRole
+              : "STUDENT";
 
-        existingEmailSet.add(email);
+        existingByEmail.set(email, { id: "", email, passwordHash });
         const created = await prisma.user.create({
           data: {
             email,

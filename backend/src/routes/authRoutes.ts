@@ -12,8 +12,8 @@ router.post("/google", rateLimiter({ windowSeconds: 60, maxRequests: 10 }), Auth
 router.post("/refresh", AuthController.refresh);
 router.post("/logout", AuthController.logout);
 router.get("/users", AuthController.getAllUsers);
-router.post("/users", authenticateJWT, requireRole(["ADMIN"]), AuthController.createUser as any);
-router.post("/users/bulk", authenticateJWT, requireRole(["ADMIN"]), AuthController.bulkCreateUsers as any);
+router.post("/users", authenticateJWT, requireRole(["ADMIN", "COLLEGE_ADMIN"]), AuthController.createUser as any);
+router.post("/users/bulk", authenticateJWT, requireRole(["ADMIN", "COLLEGE_ADMIN"]), AuthController.bulkCreateUsers as any);
 router.delete("/users/:userId", authenticateJWT, AuthController.deleteUser as any);
     router.put("/users/:userId/role", AuthController.updateUserRole);
     router.put("/profile", authenticateJWT, AuthController.updateProfile as any);

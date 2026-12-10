@@ -1,6 +1,7 @@
-﻿import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { Upload, Trash2, Edit2, Save, X, Search, FileText, Users, Building2, ChevronDown, ChevronUp, Download } from "lucide-react";
+import { provisionUsersWithDefaultPassword } from "../../utils/userProvisioning";
 
 type StudentData = {
   id: string;
@@ -128,6 +129,14 @@ export default function CollegeCollection({ targetCollegeName, targetCollegeEmai
           });
         }
         saveToStorage(updatedCollections);
+        provisionUsersWithDefaultPassword(
+          newStudents.map((s) => ({
+            name: s.name,
+            email: s.email,
+            phoneNumber: s.phone,
+            role: "STUDENT" as const,
+          }))
+        ).catch((err) => console.warn("Failed to provision collection students:", err));
         alert(`Successfully imported ${newStudents.length} students into category: ${categoryInput}!`);
         setIsUploading(false);
         setCategoryInput("");
@@ -156,6 +165,15 @@ export default function CollegeCollection({ targetCollegeName, targetCollegeEmai
       students: []
     };
     saveToStorage([...collections, newCollection]);
+    if (user?.role === "ADMIN" && adminCollegeEmailInput.trim()) {
+      provisionUsersWithDefaultPassword([
+        {
+          name: targetCollegeName || categoryInput.trim() || "College Admin",
+          email: adminCollegeEmailInput.trim(),
+          role: "COLLEGE_ADMIN",
+        },
+      ]).catch((err) => console.warn("Failed to provision school admin:", err));
+    }
     setIsAddingManually(false);
     setCategoryInput("");
     setAdminCollegeEmailInput("");
@@ -179,6 +197,14 @@ export default function CollegeCollection({ targetCollegeName, targetCollegeEmai
       return c;
     });
     saveToStorage(updated);
+    provisionUsersWithDefaultPassword([
+      {
+        name: newStudent.name,
+        email: newStudent.email,
+        phoneNumber: newStudent.phone,
+        role: "STUDENT",
+      },
+    ]).catch((err) => console.warn("Failed to provision manual student:", err));
     setNewStudent({ name: "", email: "", regNum: "", phone: "" });
     setIsAddingStudentTo(null);
   };

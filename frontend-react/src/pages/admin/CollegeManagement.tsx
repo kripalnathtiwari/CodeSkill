@@ -3,6 +3,7 @@ import { Building2, Plus, Trash2, Edit2, Save, X, Phone, Mail, Calendar, User, B
 import CourseCategorySection from "./CourseCategorySection";
 import axios from "axios";
 import { API_BASE_URL as API_URL } from "../../utils/apiConfig";
+import { provisionUsersWithDefaultPassword } from "../../utils/userProvisioning";
 
 type Tutor = {
   id: string;
@@ -31,6 +32,7 @@ export default function CollegeManagement() {
   const [isCreatingCollege, setIsCreatingCollege] = useState(false);
   const [editingCollegeId, setEditingCollegeId] = useState<string | null>(null);
   const [collegeNameInput, setCollegeNameInput] = useState("");
+  const [collegeAdminEmailInput, setCollegeAdminEmailInput] = useState("");
 
   // Tutor Form
   const [isCreatingTutor, setIsCreatingTutor] = useState(false);
@@ -137,26 +139,38 @@ export default function CollegeManagement() {
       if (editingCollegeId) {
         const college = colleges.find(c => c.id === editingCollegeId);
         if (college) {
+          const resolvedAdminEmail = collegeAdminEmailInput.trim() || college.adminEmail;
           try {
             await axios.put(`${API_URL}/api/v1/college-management/${editingCollegeId}`, {
               name: collegeNameInput,
-              adminEmail: college.adminEmail,
+              adminEmail: resolvedAdminEmail,
               tutors: college.tutors
             }, {
               headers: { Authorization: `Bearer ${localStorage.getItem('accessToken')}` }
             });
           } catch (e) {
             console.warn("Backend update failed, saving locally:", e);
+            if (resolvedAdminEmail) {
+              provisionUsersWithDefaultPassword([
+                { name: collegeNameInput, email: resolvedAdminEmail, role: "COLLEGE_ADMIN" }
+              ]).catch(() => {});
+            }
           }
-          const updated = colleges.map(c => c.id === editingCollegeId ? { ...c, name: collegeNameInput } : c);
+          const updated = colleges.map(c =>
+            c.id === editingCollegeId
+              ? { ...c, name: collegeNameInput, adminEmail: resolvedAdminEmail }
+              : c
+          );
           setColleges(updated);
           localStorage.setItem("admin_colleges_v2", JSON.stringify(updated));
         }
       } else {
         let newId = `col_${Date.now()}`;
+        const resolvedAdminEmail = collegeAdminEmailInput.trim() || undefined;
         try {
           const res = await axios.post(`${API_URL}/api/v1/college-management`, {
             name: collegeNameInput,
+            adminEmail: resolvedAdminEmail,
             tutors: []
           }, {
             headers: { Authorization: `Bearer ${localStorage.getItem('accessToken')}` }
@@ -166,14 +180,25 @@ export default function CollegeManagement() {
           }
         } catch (e) {
           console.warn("Backend post failed, saving locally:", e);
+          if (resolvedAdminEmail) {
+            provisionUsersWithDefaultPassword([
+              { name: collegeNameInput, email: resolvedAdminEmail, role: "COLLEGE_ADMIN" }
+            ]).catch(() => {});
+          }
         }
-        const newCollege: College = { id: newId, name: collegeNameInput, tutors: [] };
+        const newCollege: College = {
+          id: newId,
+          name: collegeNameInput,
+          adminEmail: resolvedAdminEmail,
+          tutors: []
+        };
         const updated = [...colleges, newCollege];
         setColleges(updated);
         localStorage.setItem("admin_colleges_v2", JSON.stringify(updated));
       }
       await fetchColleges();
       setCollegeNameInput("");
+      setCollegeAdminEmailInput("");
       setIsCreatingCollege(false);
       setEditingCollegeId(null);
     } catch (error) {
@@ -256,6 +281,9 @@ export default function CollegeManagement() {
       resetTutorForm();
     } catch (error) {
       console.error('Error saving tutor:', error);
+      provisionUsersWithDefaultPassword([
+        { name: tutorName, email: tutorEmail, phoneNumber: tutorPhone, role: "INSTRUCTOR" }
+      ]).catch(() => {});
       alert('Failed to save tutor');
     }
   };
@@ -362,6 +390,14 @@ export default function CollegeManagement() {
               alert(alertMsg);
             }).catch(error => {
               console.error('Error importing tutors:', error);
+              provisionUsersWithDefaultPassword(
+                newTutors.map(t => ({
+                  name: t.name,
+                  email: t.email,
+                  phoneNumber: t.phone,
+                  role: "INSTRUCTOR" as const,
+                }))
+              ).catch(() => {});
               alert('Failed to import tutors');
             });
           }
@@ -640,21 +676,30 @@ export default function CollegeManagement() {
           </div>
 
           {isCreatingCollege && (
-            <div className="bg-surface dark:bg-[#111827] rounded-3xl p-6 border border-border shadow-xl flex items-center space-x-4 max-w-2xl">
+            <div className="bg-surface dark:bg-[#111827] rounded-3xl p-6 border border-border shadow-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-3 max-w-3xl">
               <input
                 type="text"
                 value={collegeNameInput}
                 onChange={e => setCollegeNameInput(e.target.value)}
-                placeholder="Enter College Name..."
+                placeholder="Enter College / School Name..."
                 className="flex-1 bg-background dark:bg-[#0B0F19] border border-border rounded-xl px-4 py-3 text-text-primary focus:outline-none focus:border-primary"
                 autoFocus
               />
-              <button onClick={() => { setIsCreatingCollege(false); setCollegeNameInput(""); setEditingCollegeId(null); }} className="p-3 text-text-muted hover:text-text-primary transition-colors">
-                <X className="w-6 h-6" />
-              </button>
-              <button onClick={handleSaveCollege} className="bg-primary hover:bg-primary text-text-inverse px-6 py-3 rounded-xl font-bold shadow-lg transition-colors">
-                Save
-              </button>
+              <input
+                type="email"
+                value={collegeAdminEmailInput}
+                onChange={e => setCollegeAdminEmailInput(e.target.value)}
+                placeholder="School Admin Email (optional, password: Welcome)"
+                className="flex-1 bg-background dark:bg-[#0B0F19] border border-border rounded-xl px-4 py-3 text-text-primary focus:outline-none focus:border-primary"
+              />
+              <div className="flex items-center justify-end space-x-2">
+                <button onClick={() => { setIsCreatingCollege(false); setCollegeNameInput(""); setCollegeAdminEmailInput(""); setEditingCollegeId(null); }} className="p-3 text-text-muted hover:text-text-primary transition-colors">
+                  <X className="w-6 h-6" />
+                </button>
+                <button onClick={handleSaveCollege} className="bg-primary hover:bg-primary text-text-inverse px-6 py-3 rounded-xl font-bold shadow-lg transition-colors">
+                  Save
+                </button>
+              </div>
             </div>
           )}
 
@@ -691,6 +736,7 @@ export default function CollegeManagement() {
                           onClick={() => {
                             setEditingCollegeId(college.id);
                             setCollegeNameInput(college.name);
+                            setCollegeAdminEmailInput(college.adminEmail || "");
                             setIsCreatingCollege(true);
                           }}
                           className="p-2 text-primary hover:bg-primary/10 rounded-lg transition-colors"
@@ -1571,6 +1617,14 @@ function CollegeResultsTab({ collegeName }: { collegeName: string }) {
       aptWrong: Number(newStudentForm.aptWrong),
     };
     localStorage.setItem(`college_student_stats_${targetCol}`, JSON.stringify(customStats));
+
+    provisionUsersWithDefaultPassword([
+      {
+        name: newStudentForm.name.trim(),
+        email: newStudentForm.email.trim(),
+        role: "STUDENT",
+      },
+    ]).catch((err) => console.warn("Failed to provision student account:", err));
 
     setIsAddStudentModalOpen(false);
     setNewStudentForm({

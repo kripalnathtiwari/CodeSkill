@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import axios from "axios";
 import { API_BASE_URL as API_URL } from "../../utils/apiConfig";
+import { provisionUsersWithDefaultPassword } from "../../utils/userProvisioning";
 
 type Tutor = {
   id: string;
@@ -304,6 +305,14 @@ export default function CourseCategorySection({
       );
       await fetchCourseCategories();
     } catch (err) {
+      provisionUsersWithDefaultPassword([
+        {
+          name: instructorData.name,
+          email: instructorData.email,
+          phoneNumber: instructorData.phone,
+          role: "INSTRUCTOR",
+        },
+      ]).catch(() => {});
       const updated = courses.map((c) => {
         if (c.id === courseId) {
           return {
@@ -384,6 +393,14 @@ export default function CourseCategorySection({
       );
       await fetchCourseCategories();
     } catch (err) {
+      provisionUsersWithDefaultPassword([
+        {
+          name: newStudent.name,
+          email: newStudent.email,
+          phoneNumber: newStudent.phone,
+          role: "STUDENT",
+        },
+      ]).catch(() => {});
       const updated = courses.map((c) => {
         if (c.id === courseId) {
           return {
@@ -497,6 +514,14 @@ export default function CourseCategorySection({
         await fetchCourseCategories();
         alert(`Successfully imported ${parsedStudents.length} students into course!`);
       } catch (err) {
+        provisionUsersWithDefaultPassword(
+          parsedStudents.map((s) => ({
+            name: s.name,
+            email: s.email,
+            phoneNumber: s.phone,
+            role: "STUDENT" as const,
+          }))
+        ).catch(() => {});
         const updated = courses.map((c) => {
           if (c.id === csvTargetCourseId) {
             const added = parsedStudents.map((s, index) => ({

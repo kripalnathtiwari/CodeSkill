@@ -3,6 +3,7 @@ import { Building2, Upload, Search, Trash2, Plus, Users, Download, Eye } from 'l
 import { useAuth } from '../../context/AuthContext';
 import axios from 'axios';
 import { getApiUrl } from '../../utils/apiConfig';
+import { provisionUsersWithDefaultPassword } from '../../utils/userProvisioning';
 
 type CollegeData = {
   id: string;
@@ -180,6 +181,14 @@ export default function CollegeDataManagement() {
           return c;
         });
         saveToStorage(updated);
+        provisionUsersWithDefaultPassword(
+          parsed.map((p) => ({
+            name: p.name,
+            email: p.email,
+            phoneNumber: p.phone,
+            role: "STUDENT" as const,
+          }))
+        ).catch((err) => console.warn("Failed to provision CSV students:", err));
         alert(`Successfully added ${parsed.length} new students.`);
       } else if (invalidCount === 0) {
         alert("No valid student data found in the CSV.");
@@ -222,6 +231,14 @@ export default function CollegeDataManagement() {
     });
     
     saveToStorage(updated);
+    provisionUsersWithDefaultPassword([
+      {
+        name: newStudent.name,
+        email: fullEmail,
+        phoneNumber: newStudent.phone,
+        role: "STUDENT",
+      },
+    ]).catch((err) => console.warn("Failed to provision manual student:", err));
     setNewStudent({ name: "", emailPrefix: "", emailDomain: "", regNum: "", phone: "" });
     setAddingStudentTo(null);
   };

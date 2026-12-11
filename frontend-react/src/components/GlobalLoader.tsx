@@ -1,9 +1,13 @@
-export default function GlobalLoader() {
+export default function GlobalLoader({ inline = false }: { inline?: boolean }) {
   return (
     <div
       role="status"
       aria-label="Loading"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 sm:gap-5 bg-surface px-4"
+      className={
+        inline
+          ? "flex min-h-[60vh] w-full flex-col items-center justify-center gap-4 sm:gap-5 px-4"
+          : "fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 sm:gap-5 bg-surface px-4"
+      }
     >
       <img
         src="/favicon.svg"

@@ -1,20 +1,23 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Award, Lock } from "lucide-react";
-import UserRankCard from "../components/dashboard/UserRankCard";
+import { BookOpen, Lock } from "lucide-react";
 import { useUserProgress } from "../utils/userProgressSync";
 import GlobalLoader from "../components/GlobalLoader";
 
-import WelcomeBanner from "../components/dashboard/WelcomeBanner";
-import StatCards from "../components/dashboard/StatCards";
-import MyProgress from "../components/dashboard/MyProgress";
-import LearningStreak from "../components/dashboard/LearningStreak";
-import QuickActions from "../components/dashboard/QuickActions";
-import DashboardCalendar from "../components/dashboard/DashboardCalendar";
-import RecentActivity from "../components/dashboard/RecentActivity";
-import Recommendations from "../components/dashboard/Recommendations";
-import Achievements from "../components/dashboard/Achievements";
+const WelcomeBanner = lazy(() => import("../components/dashboard/WelcomeBanner"));
+const StatCards = lazy(() => import("../components/dashboard/StatCards"));
+const MyProgress = lazy(() => import("../components/dashboard/MyProgress"));
+const LearningStreak = lazy(() => import("../components/dashboard/LearningStreak"));
+const QuickActions = lazy(() => import("../components/dashboard/QuickActions"));
+const DashboardCalendar = lazy(() => import("../components/dashboard/DashboardCalendar"));
+const RecentActivity = lazy(() => import("../components/dashboard/RecentActivity"));
+const Recommendations = lazy(() => import("../components/dashboard/Recommendations"));
+const Achievements = lazy(() => import("../components/dashboard/Achievements"));
+
+const DashboardSectionSkeleton = ({ heightClass = "h-40" }: { heightClass?: string }) => (
+  <div className={`w-full ${heightClass} rounded-2xl bg-surface/60 border border-border/60 animate-pulse`} />
+);
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -423,58 +426,76 @@ export default function Dashboard() {
     <div className="space-y-6 pb-12 w-full max-w-7xl mx-auto">
         
         {/* Top Banner */}
-        <WelcomeBanner solvedCount={dsaStats.total + mcqStats.correct} />
+        <Suspense fallback={<DashboardSectionSkeleton heightClass="h-32" />}>
+          <WelcomeBanner solvedCount={dsaStats.total + mcqStats.correct} />
+        </Suspense>
 
         {/* Stat Cards */}
-        <StatCards 
-          enrolledCount={enrollmentsData.length}
-          testsAttempted={testStats.attempted}
-          globalRank={userRank}
-        />
+        <Suspense fallback={<DashboardSectionSkeleton heightClass="h-28" />}>
+          <StatCards 
+            enrolledCount={enrollmentsData.length}
+            testsAttempted={testStats.attempted}
+            globalRank={userRank}
+          />
+        </Suspense>
 
         {/* Grid Layout for Main Content */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
           {/* Top Row: Focus on Progress and Daily Engagement */}
           <div className="lg:col-span-2 flex flex-col min-w-0">
-            <MyProgress 
-              enrollments={enrollmentsData} 
-              practiceProgress={tagsProgress}
-              codingSolved={dsaStats.total}
-              mcqStats={mcqStats}
-            />
+            <Suspense fallback={<DashboardSectionSkeleton heightClass="h-80" />}>
+              <MyProgress 
+                enrollments={enrollmentsData} 
+                practiceProgress={tagsProgress}
+                codingSolved={dsaStats.total}
+                mcqStats={mcqStats}
+              />
+            </Suspense>
           </div>
           
           <div className="lg:col-span-1 space-y-6 flex flex-col min-w-0">
             <div className="flex-1">
-              <LearningStreak weeklyProgress={weeklyProgress} />
+              <Suspense fallback={<DashboardSectionSkeleton heightClass="h-44" />}>
+                <LearningStreak weeklyProgress={weeklyProgress} />
+              </Suspense>
             </div>
             <div className="flex-1">
-              <QuickActions />
+              <Suspense fallback={<DashboardSectionSkeleton heightClass="h-32" />}>
+                <QuickActions />
+              </Suspense>
             </div>
           </div>
           
           {/* Middle Row: Tracking and Discovery */}
           <div className="lg:col-span-1 flex">
-            <DashboardCalendar userEmail={user?.email || ''} />
+            <Suspense fallback={<DashboardSectionSkeleton heightClass="h-64" />}>
+              <DashboardCalendar userEmail={user?.email || ''} />
+            </Suspense>
           </div>
           
           <div className="lg:col-span-1 flex">
-            <RecentActivity enrollments={enrollmentsData} testScores={testStats.scores} />
+            <Suspense fallback={<DashboardSectionSkeleton heightClass="h-64" />}>
+              <RecentActivity enrollments={enrollmentsData} testScores={testStats.scores} />
+            </Suspense>
           </div>
           
           <div className="lg:col-span-1 flex">
-            <Recommendations />
+            <Suspense fallback={<DashboardSectionSkeleton heightClass="h-64" />}>
+              <Recommendations />
+            </Suspense>
           </div>
           
           {/* Bottom Row: Gamification */}
           <div className="lg:col-span-3">
-            <Achievements 
-              dsaTotal={dsaStats.total} 
-              enrollmentTotal={enrollmentsData.length}
-              testTotal={testStats.attempted}
-              weeklyProgress={weeklyProgress} 
-            />
+            <Suspense fallback={<DashboardSectionSkeleton heightClass="h-44" />}>
+              <Achievements 
+                dsaTotal={dsaStats.total} 
+                enrollmentTotal={enrollmentsData.length}
+                testTotal={testStats.attempted}
+                weeklyProgress={weeklyProgress} 
+              />
+            </Suspense>
           </div>
           
         </div>

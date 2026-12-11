@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import TopNav from './TopNav';
+import GlobalLoader from '../GlobalLoader';
 import { Menu, X } from 'lucide-react';
 
 export default function DashboardLayout({ children }: { children?: React.ReactNode }) {
@@ -63,7 +64,9 @@ export default function DashboardLayout({ children }: { children?: React.ReactNo
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <div className="w-full space-y-6">
-            {children || <Outlet />}
+            <Suspense fallback={<GlobalLoader inline />}>
+              {children || <Outlet />}
+            </Suspense>
           </div>
         </main>
       </div>

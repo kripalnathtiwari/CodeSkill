@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { Suspense, lazy, useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import GlobalLoader from "../components/GlobalLoader";
 import { 
   ShieldAlert, 
   Users, 
@@ -28,26 +29,25 @@ import {
   UserCheck
 } from "lucide-react";
 
-import DashboardOverview from "./admin/DashboardOverview";
-import CourseManagement from "./admin/CourseManagement";
-import UserManagement from "./admin/UserManagement";
-import QuestionsMaster from "./admin/QuestionsMaster";
-import SalesManagement from "./admin/SalesManagement";
-import CourseWiseSell from "./admin/CourseWiseSell";
-import TestManagement from "./admin/TestManagement";
-import ActivityLogs from "./admin/ActivityLogs";
-import CollegeManagement from "./admin/CollegeManagement";
-import AptitudeManagement from "./admin/AptitudeManagement";
-import DatabaseManagement from "./admin/DatabaseManagement";
-import CvManagement from "./admin/CvManagement";
-import UserActivityManagement from "./admin/UserActivityManagement";
-import JobPublishingManagement from "./admin/JobPublishingManagement";
-import OtherPracticeManagement from "./admin/OtherPracticeManagement";
-import ProjectIdeaManagement from "./admin/ProjectIdeaManagement";
-import NotesManagement from "./admin/NotesManagement";
-import CollegeDataManagement from "./admin/CollegeDataManagement";
-import MentorshipManagement from "./admin/MentorshipManagement";
-import MentorRequestManagement from "./admin/MentorRequestManagement";
+const DashboardOverview = lazy(() => import("./admin/DashboardOverview"));
+const CourseManagement = lazy(() => import("./admin/CourseManagement"));
+const UserManagement = lazy(() => import("./admin/UserManagement"));
+const QuestionsMaster = lazy(() => import("./admin/QuestionsMaster"));
+const SalesManagement = lazy(() => import("./admin/SalesManagement"));
+const CourseWiseSell = lazy(() => import("./admin/CourseWiseSell"));
+const TestManagement = lazy(() => import("./admin/TestManagement"));
+const ActivityLogs = lazy(() => import("./admin/ActivityLogs"));
+const CollegeManagement = lazy(() => import("./admin/CollegeManagement"));
+const DatabaseManagement = lazy(() => import("./admin/DatabaseManagement"));
+const CvManagement = lazy(() => import("./admin/CvManagement"));
+const UserActivityManagement = lazy(() => import("./admin/UserActivityManagement"));
+const JobPublishingManagement = lazy(() => import("./admin/JobPublishingManagement"));
+const OtherPracticeManagement = lazy(() => import("./admin/OtherPracticeManagement"));
+const ProjectIdeaManagement = lazy(() => import("./admin/ProjectIdeaManagement"));
+const NotesManagement = lazy(() => import("./admin/NotesManagement"));
+const CollegeDataManagement = lazy(() => import("./admin/CollegeDataManagement"));
+const MentorshipManagement = lazy(() => import("./admin/MentorshipManagement"));
+const MentorRequestManagement = lazy(() => import("./admin/MentorRequestManagement"));
 
 export default function AdminDashboard() {
   const { user, isLoading, logout } = useAuth();
@@ -162,25 +162,27 @@ export default function AdminDashboard() {
 
       {/* Main Content Area */}
       <main className="flex-1 overflow-y-auto bg-background dark:bg-[#0B0F19] p-8 h-full">
-        {activeTab === "dashboard" && <DashboardOverview setActiveTab={setActiveTab} />}
-        {activeTab === "courses" && <CourseManagement />}
-        { activeTab === "users" && <UserManagement />}
-        { activeTab === "problems" && <QuestionsMaster /> }
-        { activeTab === "tests" && <TestManagement /> }
-        { activeTab === "sales" && <SalesManagement /> }
-        { activeTab === "course_wise_sell" && <CourseWiseSell /> }
-        { activeTab === "colleges" && <CollegeManagement /> }
-        { activeTab === "cv_management" && <CvManagement /> }
-        { activeTab === "publish_job" && <JobPublishingManagement /> }
-        { activeTab === "user_activity" && <UserActivityManagement /> }
-        { activeTab === "activity" && <ActivityLogs /> }
-        { activeTab === "database" && <DatabaseManagement />}
-        { activeTab === "other_practice" && <OtherPracticeManagement />}
-        { activeTab === "project_ideas" && <ProjectIdeaManagement />}
-        { activeTab === "mentorship" && <MentorshipManagement />}
-        { activeTab === "mentor_requests" && <MentorRequestManagement />}
-        { activeTab === "notes_management" && <NotesManagement />}
-        { activeTab === "college_data" && <CollegeDataManagement />}
+        <Suspense fallback={<GlobalLoader inline />}>
+          {activeTab === "dashboard" && <DashboardOverview setActiveTab={setActiveTab} />}
+          {activeTab === "courses" && <CourseManagement />}
+          { activeTab === "users" && <UserManagement />}
+          { activeTab === "problems" && <QuestionsMaster /> }
+          { activeTab === "tests" && <TestManagement /> }
+          { activeTab === "sales" && <SalesManagement /> }
+          { activeTab === "course_wise_sell" && <CourseWiseSell /> }
+          { activeTab === "colleges" && <CollegeManagement /> }
+          { activeTab === "cv_management" && <CvManagement /> }
+          { activeTab === "publish_job" && <JobPublishingManagement /> }
+          { activeTab === "user_activity" && <UserActivityManagement /> }
+          { activeTab === "activity" && <ActivityLogs /> }
+          { activeTab === "database" && <DatabaseManagement />}
+          { activeTab === "other_practice" && <OtherPracticeManagement />}
+          { activeTab === "project_ideas" && <ProjectIdeaManagement />}
+          { activeTab === "mentorship" && <MentorshipManagement />}
+          { activeTab === "mentor_requests" && <MentorRequestManagement />}
+          { activeTab === "notes_management" && <NotesManagement />}
+          { activeTab === "college_data" && <CollegeDataManagement />}
+        </Suspense>
       </main>
 
     </div>

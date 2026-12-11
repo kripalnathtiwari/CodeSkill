@@ -1,10 +1,11 @@
-import React, { useState } from "react";
-import { Code, Building2, BrainCircuit } from "lucide-react";
-import ProblemManagement from "./ProblemManagement";
-import InterviewManagement from "./InterviewManagement";
-import AptitudeManagement from "./AptitudeManagement";
-import OtherPracticeManagement from "./OtherPracticeManagement";
-import { FolderGit2 } from "lucide-react";
+import React, { Suspense, lazy, useState } from "react";
+import { Code, Building2, BrainCircuit, FolderGit2 } from "lucide-react";
+import GlobalLoader from "../../components/GlobalLoader";
+
+const ProblemManagement = lazy(() => import("./ProblemManagement"));
+const InterviewManagement = lazy(() => import("./InterviewManagement"));
+const AptitudeManagement = lazy(() => import("./AptitudeManagement"));
+const OtherPracticeManagement = lazy(() => import("./OtherPracticeManagement"));
 
 export default function QuestionsMaster() {
   const [activeTab, setActiveTab] = useState("dsa");
@@ -63,10 +64,12 @@ export default function QuestionsMaster() {
       </div>
 
       <div className="flex-1 overflow-y-auto min-h-0 hide-scrollbar pb-10">
-        {activeTab === "dsa" && <ProblemManagement />}
-        {activeTab === "interview" && <InterviewManagement />}
-        {activeTab === "aptitude" && <AptitudeManagement />}
-        {activeTab === "other" && <OtherPracticeManagement />}
+        <Suspense fallback={<GlobalLoader inline />}>
+          {activeTab === "dsa" && <ProblemManagement />}
+          {activeTab === "interview" && <InterviewManagement />}
+          {activeTab === "aptitude" && <AptitudeManagement />}
+          {activeTab === "other" && <OtherPracticeManagement />}
+        </Suspense>
       </div>
     </div>
   );

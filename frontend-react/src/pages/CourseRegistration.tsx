@@ -35,6 +35,7 @@ export default function CourseRegistration() {
   }, [id, navigate, user]);
 
   const [showMentor, setShowMentor] = useState(false);
+  const [phoneError, setPhoneError] = useState("");
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -55,13 +56,24 @@ export default function CourseRegistration() {
   }, [user]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    if (name === "phone") {
+      const digitsOnly = value.replace(/\D/g, "").slice(0, 10);
+      setFormData({ ...formData, phone: digitsOnly });
+      if (phoneError) setPhoneError("");
+      return;
+    }
+    setFormData({ ...formData, [name]: value });
   };
 
   const handleRegister = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.fullName) {
       alert("Please enter your Full Name for the certificate.");
+      return;
+    }
+    if (!/^\d{10}$/.test(formData.phone)) {
+      setPhoneError("Phone number must be exactly 10 digits.");
       return;
     }
 
@@ -186,11 +198,22 @@ export default function CourseRegistration() {
                 <input 
                   type="tel" 
                   name="phone"
+                  inputMode="numeric"
+                  pattern="\d{10}"
+                  minLength={10}
+                  maxLength={10}
+                  title="Please enter a 10-digit phone number"
+                  placeholder="Enter 10-digit number"
                   value={formData.phone}
                   onChange={handleChange}
                   required
-                  className="w-full bg-background border border-border rounded-lg px-4 py-3 text-text-primary focus:outline-none focus:border-primary transition-colors"
+                  className={`w-full bg-background border rounded-lg px-4 py-3 text-text-primary focus:outline-none transition-colors ${
+                    phoneError ? "border-red-500 focus:border-red-500" : "border-border focus:border-primary"
+                  }`}
                 />
+                {phoneError && (
+                  <p className="text-xs text-red-500 font-medium mt-1.5">{phoneError}</p>
+                )}
               </div>
             </div>
 

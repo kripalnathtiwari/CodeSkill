@@ -95,7 +95,6 @@ export default function CourseManagement() {
       bio: trainerBio.trim() || "Experienced technology practitioner and educator passionate about mentoring developers.",
       image: trainerImage.trim() || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300",
       linkedin: trainerLinkedin.trim() || "",
-      rating: "4.9",
       students: "10,000+",
       experience: "8+ Years"
     };
@@ -136,7 +135,7 @@ export default function CourseManagement() {
         title, description, category, price,
         image: image || "https://images.unsplash.com/photo-1498050108023-c5249f4df085",
         tags: tags.split(",").map((t: string) => t.trim()).filter(Boolean),
-        students: "100+", rating: 5.0, duration, level,
+        students: "100+", duration, level,
         features: ["Live Sessions", "Certificate", "Projects"],
         partner: "CodeSkill",
         language, visibility, publishStatus, seoTitle, overview,

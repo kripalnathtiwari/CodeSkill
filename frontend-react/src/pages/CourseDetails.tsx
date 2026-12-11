@@ -12,6 +12,7 @@ export default function CourseDetails() {
   const isDashboard = location.pathname.startsWith('/dashboard');
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [showRatingModal, setShowRatingModal] = useState(false);
+  const [reviewsVersion, setReviewsVersion] = useState(0);
   const { user } = useAuth();
   const [enrollmentStatus, setEnrollmentStatus] = useState<string | null>(null);
 
@@ -73,7 +74,6 @@ export default function CourseDetails() {
     company: course.trainerCompany || "CodeSkill",
     bio: course.trainerBio || "Experienced instructor dedicated to hands-on learning, real-world architecture, and career readiness.",
     image: course.trainerImage || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300",
-    rating: "4.9",
     students: "10,000+",
     experience: "8+ Years"
   } : {
@@ -82,7 +82,6 @@ export default function CourseDetails() {
     company: "CodeSkill",
     bio: "Experienced technology practitioner dedicated to student success and modern real-world engineering.",
     image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300",
-    rating: "4.9",
     students: "12,000+",
     experience: "8+ Years"
   });
@@ -112,13 +111,35 @@ export default function CourseDetails() {
         ? course.tags
         : ["Full Stack Engineering", "System Design", "Problem Solving"];
 
+  let storedReviews: Array<{ stars: number }> = [];
+  if (typeof window !== "undefined") {
+    try {
+      const savedReviews = localStorage.getItem(`reviews_${course.id}`);
+      if (savedReviews) {
+        const parsed = JSON.parse(savedReviews);
+        if (Array.isArray(parsed)) storedReviews = parsed;
+      }
+    } catch (e) {}
+  }
+  void reviewsVersion;
+
+  const computedRating =
+    storedReviews.length > 0
+      ? (storedReviews.reduce((sum, r) => sum + (Number(r.stars) || 0), 0) / storedReviews.length).toFixed(1)
+      : course.rating
+        ? String(course.rating)
+        : null;
+
   // Map the new data structure
   const courseData = {
     id: course.id,
     title: course.title,
     subtitle: course.description,
     type: course.category === "summer" ? "Summer Bootcamp" : "Self-Paced",
-    rating: course.rating ? `${course.rating}/5 ratings` : "4.8/5 ratings",
+    ratingValue: computedRating,
+    rating: computedRating
+      ? `${computedRating}/5 (${storedReviews.length || 1} ${storedReviews.length === 1 ? "rating" : "ratings"})`
+      : "No ratings yet",
     interested: course.students ? `${course.students} interested learners` : "1.5k+ interested learners",
     level: course.level || "Beginner to Advanced",
     duration: course.duration || "Self-Paced",
@@ -220,9 +241,14 @@ export default function CourseDetails() {
               <span className="bg-primary/10 text-primary border border-primary/20 px-2.5 py-0.5 rounded-full font-semibold">
                 {courseData.type}
               </span>
-              <span className="text-amber-400 flex items-center tracking-wider">
-                ★★★★<span className="text-amber-400/40">★</span>
-              </span>
+              {courseData.ratingValue && (
+                <span className="text-amber-400 flex items-center tracking-wider">
+                  {"★".repeat(Math.round(Number(courseData.ratingValue)))}
+                  <span className="text-amber-400/40">
+                    {"★".repeat(Math.max(0, 5 - Math.round(Number(courseData.ratingValue))))}
+                  </span>
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => setShowRatingModal(true)}
@@ -455,14 +481,16 @@ export default function CourseDetails() {
                   {courseData.trainer.bio}
                 </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                  <div className="flex items-center space-x-2.5 bg-surface-secondary dark:bg-slate-800/50 px-3 py-2.5 rounded-xl border border-border/50">
-                    <Star className="w-4 h-4 text-amber-500 fill-amber-400 shrink-0" />
-                    <div className="text-left">
-                      <div className="text-sm font-bold text-text-primary">{courseData.trainer.rating || "4.9"} / 5.0</div>
-                      <div className="text-[11px] text-text-muted">Instructor Rating</div>
+                <div className={`grid grid-cols-1 ${courseData.trainer.rating ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-3 pt-2`}>
+                  {courseData.trainer.rating && (
+                    <div className="flex items-center space-x-2.5 bg-surface-secondary dark:bg-slate-800/50 px-3 py-2.5 rounded-xl border border-border/50">
+                      <Star className="w-4 h-4 text-amber-500 fill-amber-400 shrink-0" />
+                      <div className="text-left">
+                        <div className="text-sm font-bold text-text-primary">{courseData.trainer.rating} / 5.0</div>
+                        <div className="text-[11px] text-text-muted">Instructor Rating</div>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   <div className="flex items-center space-x-2.5 bg-surface-secondary dark:bg-slate-800/50 px-3 py-2.5 rounded-xl border border-border/50">
                     <Users className="w-4 h-4 text-primary shrink-0" />
@@ -525,7 +553,8 @@ export default function CourseDetails() {
         onClose={() => setShowRatingModal(false)}
         courseId={courseData.id}
         courseName={courseData.title}
-        ratingValue={courseData.rating}
+        ratingValue={courseData.ratingValue || ""}
+        onReviewsUpdated={() => setReviewsVersion((v) => v + 1)}
       />
     </div>
   );

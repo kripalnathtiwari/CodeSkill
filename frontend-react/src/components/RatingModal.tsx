@@ -8,17 +8,19 @@ interface RatingModalProps {
   courseId: string;
   courseName: string;
   ratingValue: string;
+  onReviewsUpdated?: () => void;
 }
 
-const defaultReviews = [
-  { id: 1, name: "Rahul Sharma", date: "2 days ago", text: "Amazing course! The concepts were explained very clearly and the projects were very practical. Highly recommended.", stars: 5 },
-  { id: 2, name: "Priya Singh", date: "1 week ago", text: "Very good curriculum. The mentor was very helpful during the live sessions and doubts were cleared immediately.", stars: 5 },
-  { id: 3, name: "Amit Kumar", date: "2 weeks ago", text: "Good course but some advanced topics could use more detailed explanation. Overall great value for the price.", stars: 4 },
-  { id: 4, name: "Neha Gupta", date: "1 month ago", text: "Loved the hands-on approach. The placement assistance provided at the end is very useful. Definitely improved my skills.", stars: 5 },
-];
+interface CourseReview {
+  id: number;
+  name: string;
+  date: string;
+  text: string;
+  stars: number;
+}
 
-export default function RatingModal({ isOpen, onClose, courseId, courseName, ratingValue }: RatingModalProps) {
-  const [reviews, setReviews] = useState([...defaultReviews]);
+export default function RatingModal({ isOpen, onClose, courseId, courseName, ratingValue, onReviewsUpdated }: RatingModalProps) {
+  const [reviews, setReviews] = useState<CourseReview[]>([]);
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [newReviewText, setNewReviewText] = useState("");
@@ -40,14 +42,15 @@ export default function RatingModal({ isOpen, onClose, courseId, courseName, rat
 
     // Load custom reviews
     const customReviewsStr = localStorage.getItem(`reviews_${courseId}`);
-    let customReviews = [];
+    let customReviews: CourseReview[] = [];
     if (customReviewsStr) {
       try {
-        customReviews = JSON.parse(customReviewsStr);
+        const parsed = JSON.parse(customReviewsStr);
+        if (Array.isArray(parsed)) customReviews = parsed;
       } catch (e) {}
     }
     
-    setReviews([...customReviews, ...defaultReviews]);
+    setReviews(customReviews);
   }, [isOpen, courseId]);
 
   const handleSubmitReview = (e: React.FormEvent) => {
@@ -86,7 +89,8 @@ export default function RatingModal({ isOpen, onClose, courseId, courseName, rat
     const updatedCustom = [newReview, ...customReviews];
     localStorage.setItem(`reviews_${courseId}`, JSON.stringify(updatedCustom));
     
-    setReviews([newReview, ...updatedCustom.slice(1), ...defaultReviews]);
+    setReviews(updatedCustom);
+    onReviewsUpdated?.();
     setShowReviewForm(false);
     setNewReviewText("");
     setNewReviewStars(5);
@@ -94,7 +98,12 @@ export default function RatingModal({ isOpen, onClose, courseId, courseName, rat
 
   if (!isOpen) return null;
 
-  // Reviews logic handled above
+  const totalReviews = reviews.length;
+  const averageRating =
+    totalReviews > 0
+      ? (reviews.reduce((sum, r) => sum + (Number(r.stars) || 0), 0) / totalReviews).toFixed(1)
+      : ratingValue || "0.0";
+  const filledStars = Math.round(Number(averageRating) || 0);
 
   return (
     <AnimatePresence>
@@ -131,32 +140,43 @@ export default function RatingModal({ isOpen, onClose, courseId, courseName, rat
           <div className="p-6 overflow-y-auto">
             <div className="flex flex-col md:flex-row gap-8 mb-8 pb-8 border-b border-border/50">
               <div className="flex flex-col items-center justify-center min-w-[120px]">
-                <div className="text-5xl font-extrabold text-text-inverse mb-2">{ratingValue.split(' ')[0] || "4.8"}</div>
+                <div className="text-5xl font-extrabold text-text-inverse mb-2">{averageRating}</div>
                 <div className="flex text-yellow-400 mb-2">
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 text-yellow-400/30 fill-current" />
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Star
+                      key={star}
+                      className={`w-4 h-4 fill-current ${star <= filledStars ? "text-yellow-400" : "text-yellow-400/20"}`}
+                    />
+                  ))}
                 </div>
-                <div className="text-sm text-text-muted whitespace-nowrap">{ratingValue.replace('4.8/5 ', '') || "ratings"}</div>
+                <div className="text-sm text-text-muted whitespace-nowrap">
+                  {totalReviews > 0
+                    ? `${totalReviews} ${totalReviews === 1 ? "rating" : "ratings"}`
+                    : ratingValue
+                      ? "course rating"
+                      : "No ratings yet"}
+                </div>
               </div>
               
               <div className="flex-1 space-y-2 w-full">
-                {[5, 4, 3, 2, 1].map(star => (
-                  <div key={star} className="flex items-center text-sm">
-                    <span className="w-14 text-text-muted whitespace-nowrap">{star} stars</span>
-                    <div className="flex-1 h-2 mx-3 bg-slate-800 rounded-full overflow-hidden">
-                      <div 
-                        className="h-full bg-yellow-400 rounded-full" 
-                        style={{ width: star === 5 ? '75%' : star === 4 ? '20%' : star === 3 ? '5%' : '0%' }}
-                      />
+                {[5, 4, 3, 2, 1].map((star) => {
+                  const pct =
+                    totalReviews > 0
+                      ? Math.round((reviews.filter((r) => r.stars === star).length / totalReviews) * 100)
+                      : 0;
+                  return (
+                    <div key={star} className="flex items-center text-sm">
+                      <span className="w-14 text-text-muted whitespace-nowrap">{star} stars</span>
+                      <div className="flex-1 h-2 mx-3 bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-yellow-400 rounded-full"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="w-8 text-right text-text-muted">{pct}%</span>
                     </div>
-                    <span className="w-8 text-right text-text-muted">
-                      {star === 5 ? '75%' : star === 4 ? '20%' : star === 3 ? '5%' : '0%'}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -223,7 +243,11 @@ export default function RatingModal({ isOpen, onClose, courseId, courseName, rat
             )}
 
             <div className="space-y-4">
-              {reviews.map(review => (
+              {reviews.length === 0 ? (
+                <div className="text-center py-8 text-sm text-text-muted">
+                  No reviews yet.
+                </div>
+              ) : reviews.map(review => (
                 <div key={review.id} className="bg-[#111827] p-5 rounded-xl border border-border transition-colors hover:border-border">
                   <div className="flex justify-between items-start mb-3">
                     <div className="flex items-center space-x-3">

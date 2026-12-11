@@ -325,14 +325,16 @@ export default function CourseRegistration() {
                     </p>
                   )}
 
-                  <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-                    <div className="flex items-center space-x-2 bg-background p-2.5 rounded-lg border border-border/50">
-                      <Star className="w-4 h-4 text-amber-500 fill-amber-400 shrink-0" />
-                      <div>
-                        <div className="font-bold text-text-primary">{course?.trainer?.rating || "4.9"} / 5.0</div>
-                        <div className="text-[10px] text-text-muted">Rating</div>
+                  <div className={`grid ${course?.trainer?.rating ? "grid-cols-2" : "grid-cols-1"} gap-2 text-xs pt-1`}>
+                    {course?.trainer?.rating && (
+                      <div className="flex items-center space-x-2 bg-background p-2.5 rounded-lg border border-border/50">
+                        <Star className="w-4 h-4 text-amber-500 fill-amber-400 shrink-0" />
+                        <div>
+                          <div className="font-bold text-text-primary">{course.trainer.rating} / 5.0</div>
+                          <div className="text-[10px] text-text-muted">Rating</div>
+                        </div>
                       </div>
-                    </div>
+                    )}
                     <div className="flex items-center space-x-2 bg-background p-2.5 rounded-lg border border-border/50">
                       <Award className="w-4 h-4 text-primary shrink-0" />
                       <div>

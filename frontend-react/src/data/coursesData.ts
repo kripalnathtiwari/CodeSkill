@@ -17,7 +17,7 @@ export interface Course {
     role: string;
     company: string;
     experience: string;
-    rating: string;
+    rating?: string;
     students: string;
     bio: string;
     image: string;

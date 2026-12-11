@@ -83,27 +83,80 @@ export const processCsvImportJob = async (params: {
 
       try {
         if (params.target === "STUDENTS") {
-          const email = row.email?.toLowerCase().trim();
-          const firstName = (row.firstName || row.name || "Student").trim();
-          const lastName = (row.lastName || "").trim();
+          const normalizedRow: Record<string, string> = {};
+          for (const [key, val] of Object.entries(row)) {
+            const normKey = key
+              .replace(/^\uFEFF/, "")
+              .toLowerCase()
+              .replace(/[_-]+/g, " ")
+              .replace(/\s+/g, " ")
+              .trim();
+            normalizedRow[normKey] = typeof val === "string" ? val.trim() : String(val ?? "").trim();
+          }
+
+          const email = (
+            normalizedRow["email"] ||
+            normalizedRow["email address"] ||
+            normalizedRow["email id"] ||
+            ""
+          ).toLowerCase().trim();
+          const fullName =
+            normalizedRow["name"] ||
+            normalizedRow["full name"] ||
+            normalizedRow["student name"] ||
+            "";
+          const nameParts = fullName ? fullName.split(/\s+/) : [];
+          const firstName = (
+            normalizedRow["first name"] ||
+            normalizedRow["firstname"] ||
+            nameParts[0] ||
+            "Student"
+          ).trim();
+          const lastName = (
+            normalizedRow["last name"] ||
+            normalizedRow["lastname"] ||
+            nameParts.slice(1).join(" ")
+          ).trim();
+          const phone =
+            normalizedRow["phone"] ||
+            normalizedRow["phone number"] ||
+            normalizedRow["phonenumber"] ||
+            normalizedRow["phone no"] ||
+            normalizedRow["mobile"] ||
+            normalizedRow["mobile number"] ||
+            normalizedRow["contact"] ||
+            "";
 
           if (!email || !email.includes("@")) {
             throw new Error("Invalid or missing student email");
           }
 
-          await prisma.user.upsert({
+          const existing = await prisma.user.findUnique({
             where: { email },
-            create: {
-              email,
-              passwordHash: defaultPasswordHash,
-              role: "STUDENT",
-              phoneNumber: row.phone || null,
-              profile: { create: { firstName, lastName } },
-            },
-            update: {
-              ...(row.phone ? { phoneNumber: row.phone } : {}),
-            },
+            select: { id: true, passwordHash: true },
           });
+
+          if (!existing) {
+            await prisma.user.create({
+              data: {
+                email,
+                passwordHash: defaultPasswordHash,
+                role: "STUDENT",
+                phoneNumber: phone || null,
+                profile: { create: { firstName, lastName } },
+              },
+            });
+          } else {
+            const updateData: { phoneNumber?: string; passwordHash?: string } = {};
+            if (phone) updateData.phoneNumber = phone;
+            if (!existing.passwordHash) updateData.passwordHash = defaultPasswordHash;
+            if (Object.keys(updateData).length > 0) {
+              await prisma.user.update({
+                where: { id: existing.id },
+                data: updateData,
+              });
+            }
+          }
         } else {
           const title = row.title?.trim();
           const slug = (row.slug || title?.toLowerCase().replace(/[^a-z0-9]+/g, "-"))?.trim();

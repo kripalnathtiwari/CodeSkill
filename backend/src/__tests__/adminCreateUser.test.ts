@@ -2,8 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
 import prisma from "../config/db";
+import { Readable } from "stream";
 import AuthController from "../controllers/authController";
 import { assignCourseInstructor, createInstitution } from "../controllers/collegeManagementController";
+import { processCsvImportJob } from "../jobs/fileJob";
+import r2Service from "../services/r2Service";
 import { closeAllRedisConnections } from "../lib/redis";
 import { clearMemoryCacheForTests } from "../middlewares/cacheMiddleware";
 
@@ -317,5 +320,51 @@ test("User created by admin with default password can log in with 'Welcome'", as
     (prisma.deviceSession as any).findMany = origSessionFindMany;
     (prisma.deviceSession as any).create = origSessionCreate;
     (prisma as any).$transaction = origTransaction;
+  }
+});
+
+test("processCsvImportJob imports students with 'Email, Name, Phone Number' headers and default password 'Welcome'", async () => {
+  const origJobFindUnique = prisma.backgroundJob.findUnique;
+  const origJobUpdate = prisma.backgroundJob.update;
+  const origUserFindUnique = prisma.user.findUnique;
+  const origUserCreate = prisma.user.create;
+  const origGetObjectStream = r2Service.getObjectStream;
+
+  const createdUsers: any[] = [];
+
+  (prisma.backgroundJob as any).findUnique = async () => ({
+    id: "job-csv-1",
+    inputKey: "imports/students.csv",
+  });
+  (prisma.backgroundJob as any).update = async () => ({ id: "job-csv-1" });
+  (r2Service as any).getObjectStream = async () =>
+    Readable.from(["\uFEFFEmail,Name,Phone Number\nStudent1@Example.com,Student One,+91 9876543210\n"]);
+  (prisma.user as any).findUnique = async () => null;
+  (prisma.user as any).create = async (args: any) => {
+    createdUsers.push(args.data);
+    return { id: "u-csv-1", ...args.data };
+  };
+
+  try {
+    const result = await processCsvImportJob({
+      backgroundJobId: "job-csv-1",
+      target: "STUDENTS",
+    });
+
+    assert.equal(result.processedItems, 1);
+    assert.equal(result.failedItems, 0);
+    assert.equal(createdUsers.length, 1);
+    assert.equal(createdUsers[0].email, "student1@example.com");
+    assert.equal(createdUsers[0].phoneNumber, "+91 9876543210");
+    assert.equal(createdUsers[0].role, "STUDENT");
+    assert.equal(createdUsers[0].profile.create.firstName, "Student");
+    assert.equal(createdUsers[0].profile.create.lastName, "One");
+    assert.equal(await bcrypt.compare("Welcome", createdUsers[0].passwordHash), true);
+  } finally {
+    (prisma.backgroundJob as any).findUnique = origJobFindUnique;
+    (prisma.backgroundJob as any).update = origJobUpdate;
+    (prisma.user as any).findUnique = origUserFindUnique;
+    (prisma.user as any).create = origUserCreate;
+    (r2Service as any).getObjectStream = origGetObjectStream;
   }
 });

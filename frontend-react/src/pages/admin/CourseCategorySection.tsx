@@ -23,6 +23,7 @@ import {
 import axios from "axios";
 import { API_BASE_URL as API_URL } from "../../utils/apiConfig";
 import { provisionUsersWithDefaultPassword } from "../../utils/userProvisioning";
+import { parseStudentCsv } from "../../utils/csvStudentParser";
 
 type Tutor = {
   id: string;
@@ -454,9 +455,12 @@ export default function CourseCategorySection({
       const text = event.target?.result as string;
       if (!text) return;
 
-      const lines = text.split(/\r\n|\n/).filter((l) => l.trim().length > 0);
-      if (lines.length <= 1) {
-        alert("CSV file seems empty or missing student rows!");
+      const parsed = parseStudentCsv(text);
+      if (parsed.error) {
+        alert(parsed.error);
+        if (csvInputRef.current) csvInputRef.current.value = "";
+        setCsvTargetCourseId(null);
+        setTargetClassId(null);
         return;
       }
 
@@ -466,23 +470,16 @@ export default function CourseCategorySection({
         regNum?: string;
         phone?: string;
         classId?: string;
-      }[] = [];
-
-      for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(",").map((col) => col.trim().replace(/^"|"$/g, ""));
-        if (cols.length >= 2 && cols[1]) {
-          parsedStudents.push({
-            name: cols[0] || "Unnamed Student",
-            email: cols[1],
-            regNum: cols[2] || undefined,
-            phone: cols[3] || undefined,
-            classId: targetClassId || undefined
-          });
-        }
-      }
+      }[] = parsed.rows.map((row) => ({
+        name: row.name,
+        email: row.email,
+        regNum: row.regNum,
+        phone: row.phone,
+        classId: targetClassId || undefined,
+      }));
 
       if (parsedStudents.length === 0) {
-        alert("No valid student rows found. Expected format: Name,Email,RegNum,Phone");
+        alert("No valid student rows found. Expected columns like Name, Email, Phone Number.");
         return;
       }
 
@@ -521,7 +518,11 @@ export default function CourseCategorySection({
             phoneNumber: s.phone,
             role: "STUDENT" as const,
           }))
-        ).catch(() => {});
+        ).then((res) => {
+          if (!res.ok) {
+            alert(`Saved locally, but login account creation failed: ${res.error}`);
+          }
+        });
         const updated = courses.map((c) => {
           if (c.id === csvTargetCourseId) {
             const added = parsedStudents.map((s, index) => ({

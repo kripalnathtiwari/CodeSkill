@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { Upload, Trash2, Edit2, Save, X, Search, FileText, Users, Building2, ChevronDown, ChevronUp, Download } from "lucide-react";
 import { provisionUsersWithDefaultPassword } from "../../utils/userProvisioning";
+import { parseStudentCsv } from "../../utils/csvStudentParser";
 
 type StudentData = {
   id: string;
@@ -71,39 +72,19 @@ export default function CollegeCollection({ targetCollegeName, targetCollegeEmai
       const text = event.target?.result as string;
       if (!text) return;
 
-      const lines = text.split('\n').filter(line => line.trim() !== '');
-      if (lines.length < 2) {
-        alert("CSV file seems empty or missing data.");
+      const parsed = parseStudentCsv(text);
+      if (parsed.error) {
+        alert(parsed.error);
         return;
       }
 
-      const headers = lines[0].toLowerCase().split(',').map(h => h.trim().replace(/["']/g, ''));
-      // Expected headers: name, email, phone, regNum
-      const nameIdx = headers.findIndex(h => h.includes('name'));
-      const emailIdx = headers.findIndex(h => h.includes('email'));
-      const phoneIdx = headers.findIndex(h => h.includes('phone') || h.includes('mob'));
-      const regIdx = headers.findIndex(h => h.includes('reg') || h.includes('roll'));
-
-      if (nameIdx === -1 || emailIdx === -1) {
-        alert("CSV must contain at least 'Name' and 'Email' columns.");
-        return;
-      }
-
-      const newStudents: StudentData[] = [];
-
-      lines.slice(1).forEach((line, idx) => {
-        // Handle basic CSV parsing (ignoring commas inside quotes for MVP)
-        const cols = line.split(',').map(c => c.trim().replace(/["']/g, ''));
-        if (cols[emailIdx]) {
-          newStudents.push({
-            id: `stu-${Date.now()}-${idx}`,
-            name: cols[nameIdx] || "Unknown",
-            email: cols[emailIdx],
-            phone: phoneIdx !== -1 ? cols[phoneIdx] : "N/A",
-            regNum: regIdx !== -1 ? cols[regIdx] : "N/A"
-          });
-        }
-      });
+      const newStudents: StudentData[] = parsed.rows.map((row, idx) => ({
+        id: `stu-${Date.now()}-${idx}`,
+        name: row.name,
+        email: row.email,
+        phone: row.phone || "N/A",
+        regNum: row.regNum || "N/A",
+      }));
 
       if (newStudents.length > 0) {
         // Check if category already exists for this college, if so update it, else create new

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Search, Shield, Ban, CheckCircle, UserX, UserCheck, Loader, Upload, Download, FileText, Trash2, Plus, X, Save, ChevronDown, MessageSquare } from "lucide-react";
 import axios from "axios";
 import { getApiUrl } from "../../utils/apiConfig";
+import { parseStudentCsv } from "../../utils/csvStudentParser";
 
 export default function UserManagement() {
   const [users, setUsers] = useState<any[]>([]);
@@ -214,20 +215,9 @@ export default function UserManagement() {
         const text = event.target?.result as string;
         if (!text) return;
 
-        const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
-        if (lines.length < 2) {
-          alert("CSV file seems empty or missing data.");
-          return;
-        }
-
-        const headers = lines[0].toLowerCase().split(',').map(h => h.trim());
-        const nameIdx = headers.indexOf('name');
-        const emailIdx = headers.indexOf('email');
-        const phoneIdx = headers.findIndex(h => h === 'phone' || h === 'phonenumber');
-        const passwordIdx = headers.indexOf('password');
-
-        if (nameIdx === -1 || emailIdx === -1) {
-          alert("CSV must contain 'name' and 'email' columns.");
+        const parsed = parseStudentCsv(text);
+        if (parsed.error) {
+          alert(parsed.error);
           return;
         }
 
@@ -235,23 +225,20 @@ export default function UserManagement() {
         const usersToCreate: any[] = [];
         let duplicatesSkipped = 0;
 
-        lines.slice(1).forEach((line) => {
-          const cols = line.split(',').map(c => c.trim());
-          const name = cols[nameIdx] || "Unknown";
-          const email = cols[emailIdx]?.toLowerCase();
-
-          if (!email || existingEmails.has(email)) {
+        parsed.rows.forEach((row) => {
+          const emailLower = row.email.toLowerCase();
+          if (!emailLower || existingEmails.has(emailLower)) {
             duplicatesSkipped++;
             return;
           }
 
-          existingEmails.add(email);
+          existingEmails.add(emailLower);
           usersToCreate.push({
-            name,
-            email: cols[emailIdx],
+            name: row.name,
+            email: row.email,
             role: uploadRole,
-            phoneNumber: phoneIdx !== -1 ? cols[phoneIdx] || undefined : undefined,
-            password: passwordIdx !== -1 && cols[passwordIdx] ? cols[passwordIdx] : "Welcome",
+            phoneNumber: row.phone,
+            password: row.password || "Welcome",
           });
         });
 

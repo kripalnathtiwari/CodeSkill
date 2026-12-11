@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import axios from 'axios';
 import { getApiUrl } from '../../utils/apiConfig';
 import { provisionUsersWithDefaultPassword } from '../../utils/userProvisioning';
+import { parseStudentCsv } from '../../utils/csvStudentParser';
 
 type CollegeData = {
   id: string;
@@ -137,32 +138,29 @@ export default function CollegeDataManagement() {
       const text = event.target?.result as string;
       if (!text) return;
       
-      const lines = text.split(/\r\n|\n/).filter(l => l.trim().length > 0);
-      if (lines.length <= 1) {
-        alert("File is empty or missing data rows. Ensure it has Name,Email,RegNum,Phone");
+      const result = parseStudentCsv(text);
+      if (result.error) {
+        alert(result.error);
         if (fileInputRef.current) fileInputRef.current.value = "";
         setUploadTargetId(null);
         return;
       }
 
+      const expectedDomain = csvDomainInput.trim().toLowerCase().replace(/^@/, "");
       const parsed: {name: string; email: string; regNum?: string; phone?: string}[] = [];
       let invalidCount = 0;
 
-      for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(",").map(c => c.trim().replace(/^"|"$/g, ""));
-        if (cols.length >= 2 && cols[1]) {
-          const email = cols[1];
-          const studentDomain = email.split('@')[1];
-          if (studentDomain && studentDomain.toLowerCase() === csvDomainInput.toLowerCase()) {
-            parsed.push({
-              name: cols[0] || "Unknown",
-              email: email,
-              regNum: cols[2],
-              phone: cols[3]
-            });
-          } else {
-            invalidCount++;
-          }
+      for (const row of result.rows) {
+        const studentDomain = row.email.split('@')[1];
+        if (studentDomain && studentDomain.toLowerCase() === expectedDomain) {
+          parsed.push({
+            name: row.name,
+            email: row.email,
+            regNum: row.regNum,
+            phone: row.phone,
+          });
+        } else {
+          invalidCount++;
         }
       }
 

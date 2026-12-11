@@ -486,7 +486,7 @@ export const addCourseStudent = async (req: AuthenticatedRequest, res: Response)
       name: s.name || 'Unnamed Student',
       email: s.email || '',
       regNum: s.regNum || s.registrationNumber || null,
-      phone: s.phone || null
+      phone: s.phone || s.phoneNumber || null
     })).filter((s: any) => s.email || s.name);
 
     await prisma.collegeCourseStudent.createMany({

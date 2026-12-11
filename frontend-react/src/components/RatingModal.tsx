@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, Star, PenSquare, Send } from 'lucide-react';
+import { X, Star, PenSquare, Send, Lock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useAuth } from '../context/AuthContext';
+import { useUserProgress } from '../utils/userProgressSync';
 
 interface RatingModalProps {
   isOpen: boolean;
@@ -19,9 +21,13 @@ interface CourseReview {
   stars: number;
 }
 
+const PAID_STATUSES = new Set(["PAID", "active", "completed", "Success"]);
+
 export default function RatingModal({ isOpen, onClose, courseId, courseName, ratingValue, onReviewsUpdated }: RatingModalProps) {
+  const { user } = useAuth();
+  const { data: dbProgress } = useUserProgress(user?.email);
   const [reviews, setReviews] = useState<CourseReview[]>([]);
-  const [isEnrolled, setIsEnrolled] = useState(false);
+  const [hasPurchased, setHasPurchased] = useState(false);
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [newReviewText, setNewReviewText] = useState("");
   const [newReviewStars, setNewReviewStars] = useState(5);
@@ -29,16 +35,40 @@ export default function RatingModal({ isOpen, onClose, courseId, courseName, rat
   useEffect(() => {
     if (!isOpen) return;
 
-    // Check enrollment
-    const enrolledStr = localStorage.getItem("enrolledCourses");
-    let isUserEnrolled = false;
-    if (enrolledStr) {
-      try {
-        const enrolledArr = JSON.parse(enrolledStr);
-        isUserEnrolled = enrolledArr.some((e: any) => e.courseId === courseId);
-      } catch (e) {}
+    // Verify logged-in user has actually purchased this course (PAID / active / completed / Success)
+    let purchased = false;
+    if (user?.email) {
+      const userEmailLower = user.email.toLowerCase().trim();
+
+      const enrolledStr = localStorage.getItem("enrolledCourses");
+      if (enrolledStr) {
+        try {
+          const enrolledArr = JSON.parse(enrolledStr);
+          if (Array.isArray(enrolledArr)) {
+            purchased = enrolledArr.some((e: any) => {
+              const matchesCourse = String(e.courseId || e.id) === String(courseId);
+              const matchesUser =
+                e.email?.toLowerCase().trim() === userEmailLower ||
+                e.accountEmail?.toLowerCase().trim() === userEmailLower;
+              return matchesCourse && matchesUser && PAID_STATUSES.has(e.status);
+            });
+          }
+        } catch (e) {}
+      }
+
+      if (!purchased && Array.isArray(dbProgress?.enrolledCourses)) {
+        purchased = dbProgress.enrolledCourses.some((e: any) => {
+          const matchesCourse = String(e.courseId || e.id) === String(courseId);
+          const isPaid = !e.status || PAID_STATUSES.has(e.status);
+          return matchesCourse && isPaid;
+        });
+      }
     }
-    setIsEnrolled(isUserEnrolled);
+
+    setHasPurchased(purchased);
+    if (!purchased) {
+      setShowReviewForm(false);
+    }
 
     // Load custom reviews
     const customReviewsStr = localStorage.getItem(`reviews_${courseId}`);
@@ -51,11 +81,11 @@ export default function RatingModal({ isOpen, onClose, courseId, courseName, rat
     }
     
     setReviews(customReviews);
-  }, [isOpen, courseId]);
+  }, [isOpen, courseId, user?.email, dbProgress?.enrolledCourses]);
 
   const handleSubmitReview = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newReviewText.trim()) return;
+    if (!user || !hasPurchased || !newReviewText.trim()) return;
 
     const userStr = localStorage.getItem("user");
     let userName = "Student";
@@ -180,19 +210,30 @@ export default function RatingModal({ isOpen, onClose, courseId, courseName, rat
               </div>
             </div>
 
-            {isEnrolled && !showReviewForm && (
-              <div className="mb-6 flex justify-end">
-                <button 
-                  onClick={() => setShowReviewForm(true)}
-                  className="flex items-center space-x-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 px-4 py-2 rounded-lg font-medium transition-colors"
-                >
-                  <PenSquare className="w-4 h-4" />
-                  <span>Write a Review</span>
-                </button>
+            {hasPurchased ? (
+              !showReviewForm && (
+                <div className="mb-6 flex justify-end">
+                  <button 
+                    onClick={() => setShowReviewForm(true)}
+                    className="flex items-center space-x-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 px-4 py-2 rounded-lg font-medium transition-colors"
+                  >
+                    <PenSquare className="w-4 h-4" />
+                    <span>Write a Review</span>
+                  </button>
+                </div>
+              )
+            ) : (
+              <div className="mb-6 flex items-center gap-2.5 rounded-xl bg-slate-800/60 border border-border/60 px-4 py-3 text-xs sm:text-sm text-text-muted">
+                <Lock className="w-4 h-4 text-primary shrink-0" />
+                <span>
+                  {user
+                    ? "Only learners who have purchased this course can submit a review."
+                    : "Please log in and purchase this course to submit a review."}
+                </span>
               </div>
             )}
 
-            {showReviewForm && (
+            {hasPurchased && showReviewForm && (
               <motion.form 
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}

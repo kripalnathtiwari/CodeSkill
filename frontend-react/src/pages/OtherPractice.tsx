@@ -1,15 +1,16 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { getApiUrl } from "../utils/apiConfig";
 import {
-  Search, Target, BookOpen, ArrowLeft, Home, Book, CheckCircle2, ChevronRight,
-  Award, ArrowUpRight, FileText, Download, Clock, Sparkles, Filter, Layers,
-  Flame, Zap, RotateCcw, Check, Bookmark, Database, Code2, Terminal, Cpu,
-  HelpCircle, ArrowRight, X, Play, BarChart2, ShieldCheck, BookMarked
+  Search, Target, BookOpen, CheckCircle2, FileText, Sparkles,
+  Zap, Bookmark, Database, Code2, Terminal, Cpu, ArrowRight, X
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import GlobalLoader from "../components/GlobalLoader";
+
+const SubjectTestsView = lazy(() => import("../components/practice/SubjectTestsView"));
 
 /**
  * Returns specialized icon, gradient and tag for each subject
@@ -81,9 +82,10 @@ const getSubjectTheme = (name: string) => {
 
 export default function OtherPractice() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState("");
+  const [visibleCount, setVisibleCount] = useState(9);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
   const [questions, setQuestions] = useState<any[]>(() => {
     try {
       const data = localStorage.getItem("admin_other_practice_tests");
@@ -224,6 +226,35 @@ export default function OtherPractice() {
     return subjects.filter(s => s.toLowerCase().includes(searchQuery.toLowerCase()));
   }, [subjects, searchQuery]);
 
+  // Reset progressive lazy-load window when search changes or returning to directory
+  useEffect(() => {
+    setVisibleCount(9);
+  }, [searchQuery, activeView]);
+
+  // Progressive IntersectionObserver lazy loading for subjects grid
+  useEffect(() => {
+    if (activeView !== "directory" || visibleCount >= filteredSubjects.length) return;
+    const target = loadMoreRef.current;
+    if (!target) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(prev + 9, filteredSubjects.length));
+        }
+      },
+      { rootMargin: "200px" }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [activeView, visibleCount, filteredSubjects.length]);
+
+  const visibleSubjects = useMemo(
+    () => filteredSubjects.slice(0, visibleCount),
+    [filteredSubjects, visibleCount]
+  );
+
   // Helper to count tests per subject
   const getSubjectTestCount = (subName: string) => {
     return questions.filter(q => q.subject === subName).length;
@@ -243,14 +274,6 @@ export default function OtherPractice() {
             <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none"></div>
 
             <div className="relative z-10 space-y-4">
-              {/* Breadcrumb */}
-              <div className="flex items-center text-xs font-semibold uppercase tracking-wider text-text-muted space-x-2">
-                <Home className="w-3.5 h-3.5 text-text-muted" />
-                <span>Home</span>
-                <span>/</span>
-                <span className="text-rose-500 font-bold">Subjects Directory</span>
-              </div>
-
               {/* Title & Description */}
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div className="space-y-2 max-w-2xl">
@@ -313,10 +336,9 @@ export default function OtherPractice() {
 
           {/* Subjects Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {isLoading ? (
-              <div className="col-span-full py-20 text-center">
-                <div className="w-10 h-10 border-4 border-rose-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-                <p className="text-sm text-text-muted font-medium">Loading subjects directory...</p>
+            {isLoading && subjects.length === 0 ? (
+              <div className="col-span-full">
+                <GlobalLoader inline />
               </div>
             ) : filteredSubjects.length === 0 ? (
               <div className="col-span-full py-16 text-center bg-surface dark:bg-[#111827] rounded-3xl border border-border p-8">
@@ -331,7 +353,7 @@ export default function OtherPractice() {
                 </button>
               </div>
             ) : (
-              filteredSubjects.map((subject) => {
+              visibleSubjects.map((subject) => {
                 const theme = getSubjectTheme(subject);
                 const SubjectIcon = theme.icon;
                 const testCount = getSubjectTestCount(subject);
@@ -438,278 +460,30 @@ export default function OtherPractice() {
               })
             )}
           </div>
-        </>
-      ) : (
-        /* ======================================================== */
-        /* VIEW 2: SUBJECT TESTS PAGE (e.g. "Java Tests")           */
-        /* ======================================================== */
-        <div className="space-y-8 animate-in fade-in duration-300">
-          
-          {/* Back Navigation & Breadcrumb */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <button
-              onClick={handleBackToDirectory}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface dark:bg-[#111827] border border-border text-sm font-bold text-text-primary dark:text-text-inverse hover:border-rose-500/40 hover:text-rose-500 transition-all shadow-sm"
-            >
-              <ArrowLeft className="w-4 h-4 text-rose-500" />
-              <span>Back to Subjects</span>
-            </button>
 
-            <div className="flex items-center text-xs font-semibold text-text-muted space-x-2">
-              <Home className="w-3.5 h-3.5 text-text-muted" />
-              <button onClick={handleBackToDirectory} className="hover:text-rose-500 transition-colors">
-                Home
-              </button>
-              <span>/</span>
-              <button onClick={handleBackToDirectory} className="hover:text-rose-500 transition-colors">
-                Subjects
-              </button>
-              <span>/</span>
-              <span className="text-rose-500 font-bold">{selectedSubject}</span>
-            </div>
-          </div>
-
-          {/* Subject Tests Hero Header */}
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-surface via-surface to-rose-500/5 dark:from-[#111827] dark:via-[#111827] dark:to-rose-500/10 border border-border p-6 sm:p-8 md:p-10 shadow-sm">
-            <div className="absolute -right-12 -top-12 w-56 h-56 bg-rose-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div className="space-y-3 max-w-xl">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-bold">
-                  <Target className="w-3.5 h-3.5" />
-                  <span>Subject Assessment Arena</span>
-                </div>
-                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-text-primary dark:text-text-inverse flex items-center gap-3">
-                  <span>{selectedSubject} Tests</span>
-                </h1>
-                <p className="text-sm sm:text-base text-text-muted leading-relaxed">
-                  Select a specific test under {selectedSubject} to begin your targeted practice. Monitor accuracy and review detailed solutions.
-                </p>
-
-                {/* Quick Subject Tags */}
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="px-3 py-1 rounded-xl bg-background dark:bg-slate-900 border border-border text-xs font-bold text-text-secondary dark:text-text-muted">
-                    {filteredTests.length} {filteredTests.length === 1 ? 'Test' : 'Tests'} Available
-                  </span>
-                  <span className="px-3 py-1 rounded-xl bg-background dark:bg-slate-900 border border-border text-xs font-bold text-text-secondary dark:text-text-muted">
-                    30 Mins Standard Duration
-                  </span>
-                  <span className="px-3 py-1 rounded-xl bg-background dark:bg-slate-900 border border-border text-xs font-bold text-text-secondary dark:text-text-muted">
-                    Instant Score & Solutions
-                  </span>
-                </div>
-              </div>
-
-              {/* Search Bar for Tests */}
-              <div className="relative w-full md:w-80 shrink-0">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
-                <input
-                  type="text"
-                  placeholder={`Search ${selectedSubject} tests...`}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-background dark:bg-[#0B0F19] border border-border rounded-xl pl-11 pr-10 py-3 text-sm text-text-primary dark:text-text-inverse focus:outline-none focus:border-rose-500 transition-all shadow-inner"
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery("")}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Subject Notes Section (If Uploaded) */}
-          {subjectNotes[selectedSubject] && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-text-primary dark:text-text-inverse flex items-center gap-2">
-                  <BookOpen className="w-5 h-5 text-rose-500" />
-                  <span>Comprehensive Subject Notes</span>
-                </h2>
-                <span className="text-xs font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
-                  Verified PDF
-                </span>
-              </div>
-
-              <div className="bg-surface dark:bg-[#111827] border border-border p-6 rounded-3xl flex flex-col sm:flex-row items-center justify-between gap-6 shadow-sm hover:shadow-md transition-all">
-                <div className="flex items-center gap-4 text-left w-full sm:w-auto">
-                  <div className="w-14 h-14 bg-gradient-to-br from-rose-500/20 to-red-500/10 text-rose-500 border border-rose-500/30 rounded-2xl flex items-center justify-center shrink-0 shadow-sm">
-                    <FileText className="w-7 h-7" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-text-primary dark:text-text-inverse">
-                      {selectedSubject} Notes & Revision Guide.pdf
-                    </h3>
-                    <p className="text-xs sm:text-sm text-text-muted mt-0.5">
-                      Download or preview comprehensive revision notes, core theory, and quick reference cheatsheets for {selectedSubject}.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 w-full sm:w-auto shrink-0">
-                  <button 
-                    onClick={() => window.open(subjectNotes[selectedSubject], "_blank")} 
-                    className="flex-1 sm:flex-none px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-text-primary dark:text-text-inverse rounded-xl font-bold text-xs transition-colors border border-border shadow-sm"
-                  >
-                    View in Browser
-                  </button>
-                  <a 
-                    href={subjectNotes[selectedSubject]} 
-                    download={`${selectedSubject}_Notes.pdf`} 
-                    className="flex-1 sm:flex-none px-5 py-2.5 bg-rose-500 hover:bg-rose-600 text-white rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 shadow-sm hover:shadow-[0_0_15px_rgba(244,63,94,0.3)]"
-                  >
-                    <Download className="w-4 h-4" /> Download PDF
-                  </a>
-                </div>
+          {/* Progressive lazy-load sentinel for subjects */}
+          {visibleCount < filteredSubjects.length && (
+            <div ref={loadMoreRef} className="py-6 flex items-center justify-center">
+              <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-surface dark:bg-[#111827] border border-border text-xs font-semibold text-text-muted shadow-sm">
+                <span className="w-3.5 h-3.5 border-2 border-rose-500 border-t-transparent rounded-full animate-spin"></span>
+                <span>Loading more subjects...</span>
               </div>
             </div>
           )}
-
-          {/* Tests Grid */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold text-text-primary dark:text-text-inverse flex items-center gap-2">
-                <BarChart2 className="w-5 h-5 text-rose-500" />
-                <span>Available Mock Tests</span>
-              </h2>
-              <span className="text-xs font-semibold text-text-muted">
-                {filteredTests.length} tests found
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredTests.length === 0 ? (
-                <div className="col-span-full flex flex-col items-center justify-center py-20 text-center bg-surface dark:bg-[#111827] rounded-3xl border border-border p-8">
-                  <div className="w-16 h-16 bg-background dark:bg-slate-900 rounded-2xl flex items-center justify-center mb-4 border border-border shadow-sm">
-                    <Target className="w-8 h-8 text-text-muted" />
-                  </div>
-                  <h3 className="text-xl font-bold text-text-primary dark:text-text-inverse mb-1">
-                    No tests found
-                  </h3>
-                  <p className="text-sm text-text-muted max-w-md">
-                    {searchQuery 
-                      ? `No tests match "${searchQuery}". Clear your search to see all tests.`
-                      : `No practice tests are currently available for ${selectedSubject}.`}
-                  </p>
-                  {searchQuery && (
-                    <button
-                      onClick={() => setSearchQuery("")}
-                      className="mt-4 px-4 py-2 bg-rose-500 text-white rounded-xl text-xs font-bold hover:bg-rose-600 transition-colors"
-                    >
-                      Reset Search Filter
-                    </button>
-                  )}
-                </div>
-              ) : (
-                filteredTests.map((test, index) => {
-                  const storageKey = `testResult_${user?.email || 'guest'}_${test.id}`;
-                  const savedResultRaw = localStorage.getItem(storageKey);
-                  let savedResult: any = null;
-                  if (savedResultRaw) {
-                    try { savedResult = JSON.parse(savedResultRaw); } catch (e) {}
-                  }
-                  const hasTaken = savedResult !== null;
-                  const questionCount = test.questions?.length || 20;
-
-                  return (
-                    <div
-                      key={test.id}
-                      className="group bg-surface dark:bg-[#111827] rounded-3xl border border-border hover:border-rose-500/50 dark:hover:border-rose-500/50 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden relative"
-                    >
-                      {/* Top Accent Line */}
-                      <div className={`h-1 w-full ${hasTaken ? 'bg-emerald-500' : 'bg-gradient-to-r from-rose-500 to-red-500'}`}></div>
-
-                      <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
-                        
-                        {/* Header Row: Badge & Status */}
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="w-8 h-8 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 font-black text-xs flex items-center justify-center">
-                              #{index + 1}
-                            </span>
-                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-text-muted">
-                              Mock Assessment
-                            </span>
-                          </div>
-
-                          {/* Status Badge */}
-                          {hasTaken ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
-                              <Check className="w-3.5 h-3.5" />
-                              <span>{savedResult?.score !== undefined ? `Score: ${savedResult.score}` : 'Completed'}</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-background dark:bg-slate-900 border border-border text-xs font-bold text-text-muted">
-                              <Clock className="w-3 h-3 text-rose-500" />
-                              <span>Ready</span>
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Test Title & Subject Tag */}
-                        <div className="space-y-1.5">
-                          <h3 className="text-xl font-bold text-text-primary dark:text-text-inverse group-hover:text-rose-500 transition-colors line-clamp-2">
-                            {test.title}
-                          </h3>
-                          <p className="text-xs text-text-muted">
-                            Targeted module test covering core {selectedSubject} syllabus.
-                          </p>
-                        </div>
-
-                        {/* Test Metadata Grid */}
-                        <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-border/70">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-text-secondary dark:text-text-muted bg-background/60 dark:bg-slate-900/60 p-2 rounded-xl border border-border/50">
-                            <Clock className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                            <span>{test.duration || "30 Mins"}</span>
-                          </div>
-                          <div className="flex items-center gap-2 text-xs font-semibold text-text-secondary dark:text-text-muted bg-background/60 dark:bg-slate-900/60 p-2 rounded-xl border border-border/50">
-                            <HelpCircle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                            <span>{questionCount} Questions</span>
-                          </div>
-                        </div>
-
-                      </div>
-
-                      {/* Card Footer */}
-                      <div className="px-6 py-4 bg-background/50 dark:bg-slate-900/50 border-t border-border flex items-center justify-between">
-                        <span className="text-xs font-bold text-text-muted">
-                          {hasTaken ? "Retake for higher score" : "Standard 70% passing"}
-                        </span>
-
-                        <Link
-                          to={`/take-test/${test.id}`}
-                          state={{ from: window.location.pathname + window.location.search }}
-                          className={`px-4 py-2 rounded-xl font-bold text-xs text-white transition-all inline-flex items-center gap-1.5 shadow-sm ${
-                            hasTaken
-                              ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20"
-                              : "bg-rose-500 hover:bg-rose-600 hover:shadow-[0_0_15px_rgba(244,63,94,0.35)]"
-                          }`}
-                        >
-                          {hasTaken ? (
-                            <>
-                              <RotateCcw className="w-3.5 h-3.5" />
-                              <span>Retake Test</span>
-                            </>
-                          ) : (
-                            <>
-                              <Play className="w-3.5 h-3.5 fill-current" />
-                              <span>Take Test</span>
-                            </>
-                          )}
-                        </Link>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-        </div>
+        </>
+      ) : (
+        <Suspense fallback={<GlobalLoader inline />}>
+          <SubjectTestsView
+            selectedSubject={selectedSubject}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            filteredTests={filteredTests}
+            subjectNoteUrl={subjectNotes[selectedSubject]}
+            userEmail={user?.email}
+            isLoading={isTestsLoading}
+            onBack={handleBackToDirectory}
+          />
+        </Suspense>
       )}
 
     </div>

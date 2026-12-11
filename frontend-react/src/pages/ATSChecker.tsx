@@ -346,8 +346,7 @@ export default function ATSChecker() {
       console.error('Error saving CV to Admin pool:', err);
     }
 
-    // Automatically scan the uploaded CV so the user gets an immediate ATS response
-    await runAtsAnalysis(file, textContent, jobDescription);
+    // Stop here after attaching & previewing the CV; wait for Job Description + "Scan Resume" click
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -371,6 +370,10 @@ export default function ATSChecker() {
 
   const handleAnalyze = async () => {
     if (!resumeFile) return;
+    if (!jobDescription.trim()) {
+      setErrorMessage('Please paste a target job description before scanning your resume.');
+      return;
+    }
     await runAtsAnalysis(resumeFile, extractedResumeText, jobDescription);
   };
 
@@ -524,14 +527,17 @@ export default function ATSChecker() {
                   <FileText className="text-indigo-400" />
                   1. Job Description
                 </h2>
-                <span className="text-xs font-medium text-text-muted bg-background dark:bg-slate-900 px-2.5 py-1 rounded-full border border-border">
-                  Optional
+                <span className="text-xs font-medium text-rose-500 bg-rose-500/10 px-2.5 py-1 rounded-full border border-rose-500/20">
+                  Required
                 </span>
               </div>
               <textarea
                 value={jobDescription}
-                onChange={(e) => setJobDescription(e.target.value)}
-                placeholder="Paste the target job description here (or leave empty for a general ATS CV audit)..."
+                onChange={(e) => {
+                  setJobDescription(e.target.value);
+                  if (errorMessage) setErrorMessage(null);
+                }}
+                placeholder="Paste the target job description here..."
                 className="w-full h-48 bg-surface-secondary dark:bg-background border border-border dark:border-border rounded-xl p-4 outline-none focus:border-indigo-500 transition-colors resize-none"
               ></textarea>
             </div>
@@ -621,9 +627,16 @@ export default function ATSChecker() {
               </div>
             )}
 
+            {resumeFile && !jobDescription.trim() && !isAnalyzing && (
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-medium flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>Paste the target Job Description in Step 1, then click Scan Resume to analyze your CV.</span>
+              </div>
+            )}
+
             <button
               onClick={handleAnalyze}
-              disabled={isAnalyzing || !resumeFile}
+              disabled={isAnalyzing || !jobDescription.trim() || !resumeFile}
               className="w-full bg-gradient-to-r from-blue-800 to-green-800 hover:from-blue-700 hover:to-green-700 text-text-inverse font-bold py-4 rounded-xl shadow-[0_0_20px_rgba(6,95,70,0.4)] transition-all disabled:opacity-50 flex justify-center items-center gap-2"
             >
               {isAnalyzing ? (
@@ -631,11 +644,7 @@ export default function ATSChecker() {
               ) : (
                 <Sparkles className="w-6 h-6" />
               )}
-              {isAnalyzing
-                ? 'Analyzing with AI...'
-                : results && jobDescription.trim()
-                ? 'Re-Scan Against Job Description'
-                : 'Scan Resume'}
+              {isAnalyzing ? 'Analyzing with AI...' : 'Scan Resume'}
             </button>
           </div>
 
@@ -651,7 +660,7 @@ export default function ATSChecker() {
                   className="flex-1 flex flex-col items-center justify-center text-text-muted dark:text-text-muted space-y-4 text-center"
                 >
                   <ShieldCheck className="w-24 h-24 opacity-20" />
-                  <p className="text-lg">Upload your Resume (and optionally a JD) to view your comprehensive ATS Report.</p>
+                  <p className="text-lg">Upload JD and Resume to view your comprehensive ATS Report.</p>
                 </motion.div>
               )}
 

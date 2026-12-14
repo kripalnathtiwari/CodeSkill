@@ -17,7 +17,7 @@
   ],
   "rewrites": [
     {
-      "source": "/api/:match*",
+      "source": "/api/:match((?!razorpay/).*)",
       "destination": "https://codesklii-backend-production.up.railway.app/api/:match*"
     },
     {

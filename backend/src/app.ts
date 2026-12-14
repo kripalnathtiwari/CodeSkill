@@ -40,6 +40,7 @@ import cvRoutes from "./routes/cvRoutes";
 import projectIdeaRoutes from "./routes/projectIdeaRoutes";
 import noteRoutes from "./routes/noteRoutes";
 import otherPracticeRoutes from "./routes/otherPracticeRoutes";
+import paymentRoutes from "./routes/paymentRoutes";
 
 // Background Jobs
 // import "./jobs/submissionWorker";
@@ -125,6 +126,7 @@ app.use("/api/v1/cv", cvRoutes);
 app.use("/api/v1/projects", projectIdeaRoutes);
 app.use("/api/v1/notes", noteRoutes);
 app.use("/api/v1/other-practice", otherPracticeRoutes);
+app.use("/api/v1/payments", paymentRoutes);
 
 // Root informational endpoint
 app.get("/", (req, res) => {

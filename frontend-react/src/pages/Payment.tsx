@@ -11,7 +11,6 @@ import {
   Loader2,
   Tag,
   AlertCircle,
-  ExternalLink,
   Wallet,
 } from "lucide-react";
 import { getCourseById } from "../data/coursesData";
@@ -517,8 +516,7 @@ export default function Payment() {
                 ) : (
                   <>
                     <ShieldCheck className="h-5 w-5" />
-                    <span>Pay ₹{finalAmount.toLocaleString("en-IN")} with Razorpay</span>
-                    <ExternalLink className="h-4 w-4 opacity-80" />
+                    <span>Pay ₹{finalAmount.toLocaleString("en-IN")}</span>
                   </>
                 )}
               </button>
